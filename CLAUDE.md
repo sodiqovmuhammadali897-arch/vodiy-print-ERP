@@ -1166,6 +1166,17 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   choosing someone else gets a confirm, then save → `reassignLeadTasks`
   (their open tasks follow; nobody's tasks follow by the server sweep) and
   the card says «✅ Lid X ga o'tkazildi» (the lead leaves their view).
+- **Dependency security, step 1 — 2026-12-13** (owner: «xavfsizlikdan
+  boshla»; GitHub said 163 alerts): `npm audit` before → site 20 (4
+  critical, 9 high), functions 18 (2 critical, 4 high), server 8 moderate
+  (needs firebase-admin 14, major). Done: `npm audit fix` (site + functions,
+  no majors) and jspdf 2 → 4.2.1 (our use is only new jsPDF / addImage /
+  addPage / save — smoke-tested). After: site 12 (2 critical + high are
+  vite/vitest/tinypool = build/test tools only, not shipped; firebase 13
+  and react-router 7 are majors — client-side, low real risk), functions 11
+  moderate, 0 high. Left for later, one at a time with testing: firebase
+  12 → 13, react-router 6 → 7, vite 5 → 8 + vitest 2 → 5, firebase-admin
+  12 → 14 (server + functions).
 - **Lavozim — 2026-12-01** (owner, with the «Hamma menejerlar» picker
   showing Dilmurodjon, Jamila and test: «ishlab chiqarish deb belgilanganda
   sotuv managerlariga oid ro'yxatda ularni ismi ko'rinmasin»): Xodimlar
