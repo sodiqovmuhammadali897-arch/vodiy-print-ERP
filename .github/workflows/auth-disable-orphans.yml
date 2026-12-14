@@ -1,0 +1,53 @@
+name: Disable sign-in accounts with no staff record (writer — owner's approval)
+
+# Approved by the owner on 2026-12-14 («ha», after staff-check.yml showed
+# one password account «te***@gmal.com» with no staff record — a test login
+# that sees no data but can still sign in). Disables (never deletes) every
+# Firebase Auth account whose e-mail has no `staff` record; re-enable in the
+# Firebase console if one was needed. mode=preview changes nothing. E-mails
+# are masked. Logged in data_fixes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "preview or apply"
+        default: "preview"
+
+jobs:
+  disable:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Disable
+        uses: appleboy/ssh-action@v1
+        env:
+          MODE: ${{ inputs.mode }}
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          envs: MODE
+          command_timeout: 5m
+          script: |
+            cat > /tmp/vp-authdis.js <<'JS'
+            const admin = require("/opt/meta-webhook/node_modules/firebase-admin");
+            admin.initializeApp({ credential: admin.credential.cert(require("/opt/meta-webhook/service-account.json")) });
+            const db = admin.firestore();
+            const APPLY = process.env.MODE === "apply";
+            const mask = (e) => { const [u, d] = String(e || "").split("@"); return u ? `${u.slice(0, 2)}***@${d || ""}` : "—"; };
+            (async () => {
+              const users = [];
+              let page;
+              do { const r = await admin.auth().listUsers(1000, page); users.push(...r.users); page = r.pageToken; } while (page);
+              const staff = new Set((await db.collection("staff").get()).docs.map((d) => d.id.toLowerCase()));
+              const orphans = users.filter((u) => !staff.has(String(u.email || "").toLowerCase()) && !u.disabled);
+              for (const u of orphans) {
+                console.log(`${APPLY ? "disabling" : "would disable"}: ${mask(u.email)} · last sign-in ${u.metadata.lastSignInTime || "—"}`);
+                if (APPLY) await admin.auth().updateUser(u.uid, { disabled: true });
+              }
+              console.log(`== ${APPLY ? "APPLIED" : "PREVIEW"}: ${orphans.length} account(s); staff records untouched`);
+              if (APPLY && orphans.length) await db.collection("data_fixes").add({ kind: "auth_disable_orphans", at: new Date().toISOString(), counts: { disabled: orphans.length }, approved: "owner 2026-12-14 «ha»" });
+              process.exit(0);
+            })().catch((e) => { console.log("failed:", e.message); process.exit(1); });
+            JS
+            cd /opt/meta-webhook && node /tmp/vp-authdis.js; rm -f /tmp/vp-authdis.js
