@@ -5,6 +5,7 @@ import { logLeadActivity } from "./leadActivity";
 import { convertLeadToCustomer } from "./leadConversion";
 import { changeOrderStatus } from "./orderStatus";
 import { nextLeadNumber } from "./numbering";
+import { digits9, phoneLeads, type PhoneLead } from "./leadLookup";
 import { MANUAL_COLUMNS, columnLabel, taskTypeInfo, type CrmColumn } from "./crm";
 import type { CrmBaseDoc, Lead, LeadTask } from "./types";
 import { digitsOf, reopenFields } from "./crmBase";
@@ -197,11 +198,11 @@ export async function reopenLead(lead: Lead, actor: Actor): Promise<void> {
 }
 
 // A phone that already has a lead (open or not) — to warn before a duplicate.
-export async function leadByPhone(phone: string): Promise<Lead | null> {
-  const d = String(phone || "").replace(/\D/g, "").slice(-9);
+// Asked of the server (lib/leadLookup.ts): a manager can't read others' leads.
+export async function leadByPhone(phone: string): Promise<PhoneLead | null> {
+  const d = digits9(phone);
   if (d.length < 9) return null;
-  const leads = await listAll<Lead>("leads");
-  return leads.find((l) => String(l.phone || "").replace(/\D/g, "").slice(-9) === d) || null;
+  return (await phoneLeads([d]))[d] || null;
 }
 
 // Mijozlar bazasi → «Qayta ishlash» (2026-11-26): the customer becomes a new
@@ -212,10 +213,10 @@ export async function reopenFromBase(
   c: CrmBaseDoc,
   to: Actor,
   actor: Actor,
-  allLeads: Lead[],
+  byPhone: Record<string, PhoneLead | null>,
 ): Promise<{ leadId: string; existing: boolean }> {
-  const open = allLeads.find((l) => digitsOf(l.phone) === c.digits && l.status !== "lost" && !l.converted_order_id);
-  if (open) return { leadId: open.id, existing: true };
+  const open = byPhone[digitsOf(c.digits)];
+  if (open && open.open) return { leadId: open.id, existing: true };
   const { taskNote, ...fields } = reopenFields(c);
   const id = await createCrmLead({ ...fields, assigned_to_email: to.email, assigned_to_name: to.name }, actor, null);
   const tash = new Date(Date.now() + 5 * 3600e3 + 30 * 60e3);

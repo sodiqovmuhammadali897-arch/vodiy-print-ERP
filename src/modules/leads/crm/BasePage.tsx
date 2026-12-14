@@ -3,11 +3,11 @@ import { useNavigate } from "react-router-dom";
 import { Download, Loader2, RotateCcw } from "lucide-react";
 import { formatMoneyShort } from "../../../lib/format";
 import { exportCsv } from "../../../lib/exportCsv";
-import { listAll } from "../../../lib/firestoreDb";
+import { phoneLeads } from "../../../lib/leadLookup";
 import { sectionLabel } from "../../../lib/crmSettings";
 import { reopenFromBase, type Actor } from "../../../lib/crmService";
 import { BASE_GROUPS, CSV_HEADERS, EMPTY_FILTER, baseCounts, baseManagers, baseYears, csvRows, dealLabel, groupInfo, matchesBase, sortBase, type BaseFilter } from "../../../lib/crmBase";
-import type { BaseDeal, Lead } from "../../../lib/types";
+import type { BaseDeal } from "../../../lib/types";
 import type { CrmData } from "./useCrm";
 import { useBase } from "./useBase";
 import { useLeadHref } from "./leadLink";
@@ -56,14 +56,15 @@ export default function BasePage({ crm, isOwner }: { crm: CrmData; isOwner: bool
     setBusy(ids.length > 1 ? "bulk" : ids[0]);
     setMsg(null);
     try {
-      const leads = await listAll<Lead>("leads");
+      // Open leads of these phones — asked of the server (lib/leadLookup.ts).
+      const byPhone = await phoneLeads(ids.map((id) => all.find((x) => x.id === id)?.digits || ""));
       let made = 0;
       let had = 0;
       let lastId = "";
       for (const id of ids) {
         const c = all.find((x) => x.id === id);
         if (!c) continue;
-        const r = await reopenFromBase(c, t, crm.actor, leads);
+        const r = await reopenFromBase(c, t, crm.actor, byPhone);
         lastId = r.leadId;
         if (r.existing) had++;
         else {

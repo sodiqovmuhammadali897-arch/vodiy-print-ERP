@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import Modal from "../../../components/ui/Modal";
 import { CRM_SOURCES, PRODUCT_TYPES } from "../../../lib/crm";
 import { createCrmLead, leadByPhone, type Actor } from "../../../lib/crmService";
-import type { Lead } from "../../../lib/types";
+import type { PhoneLead } from "../../../lib/leadLookup";
 
 // A new lead by hand: phone first (a lead with the same number is shown
 // before a duplicate is made), then who, what and the first call.
@@ -26,7 +26,7 @@ export default function NewLeadModal({ onClose, onCreated, sellers, actor, isAdm
   const [owner, setOwner] = useState(actor.email);
   const [date, setDate] = useState(tashToday());
   const [time, setTime] = useState("");
-  const [dup, setDup] = useState<Lead | null>(null);
+  const [dup, setDup] = useState<PhoneLead | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

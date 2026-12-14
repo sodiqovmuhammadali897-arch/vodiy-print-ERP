@@ -112,7 +112,12 @@ export function LeadCard({ id, crm, panel = false, onClose }: { id: string; crm?
   });
   const [addingTask, setAddingTask] = useState(false);
 
-  useEffect(() => subscribeOne<Lead>("leads", id, (l) => setLead(l)), [id]);
+  // A lead the rules don't let this person read (another manager's) → «denied».
+  const [denied, setDenied] = useState(false);
+  useEffect(() => {
+    setDenied(false);
+    return subscribeOne<Lead>("leads", id, (l) => setLead(l), () => setDenied(true));
+  }, [id]);
   useEffect(
     () =>
       subscribeWhere<LeadActivity>("lead_activities", "lead_id", id, setActs),
@@ -169,8 +174,9 @@ export function LeadCard({ id, crm, panel = false, onClose }: { id: string; crm?
         )}
       </div>
     );
-  // A manager opens only their own lead or an untaken new one (2026-11-26).
-  if (!isAdmin && lead && !visibleToManager(lead, (crm || own).email))
+  // A manager opens only their own lead or an untaken new one (2026-11-26);
+  // since 2026-12-14 the database itself refuses another's lead (denied).
+  if (!isAdmin && (denied || (lead && !visibleToManager(lead, (crm || own).email))))
     return <div className="card p-8 text-center text-sm text-ink-500">Bu lid boshqa menejerga biriktirilgan — uni faqat o'sha menejer va rahbar ko'radi.</div>;
   if (lead === undefined)
     return (

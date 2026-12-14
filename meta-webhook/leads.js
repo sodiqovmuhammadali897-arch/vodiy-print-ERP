@@ -10,14 +10,39 @@ const slugify = (s) =>
 // normalizePhone (this service can't import frontend TS directly).
 const normalizePhone = (phone) => (phone || "").replace(/\D/g, "").slice(-9);
 
-const nextLeadNumber = async (db) => {
+const scanMaxLead = async (db) => {
   const snap = await db.collection("leads").get();
   let max = 0;
   snap.forEach((doc) => {
     const m = /^LID-(\d+)$/.exec(doc.data().lead_number || "");
     if (m) max = Math.max(max, parseInt(m[1], 10));
   });
-  return `LID-${String(max + 1).padStart(3, "0")}`;
+  return max;
+};
+// LID numbers through the counter counters/leads {n} (2026-12-14) — the
+// app takes them from it too, as managers may not read every lead. The scan
+// keeps the counter honest while older apps still number by scanning.
+const nextLeadNumber = async (db) => {
+  const scanned = await scanMaxLead(db);
+  const ref = db.collection("counters").doc("leads");
+  const n = await db.runTransaction(async (tx) => {
+    const d = await tx.get(ref);
+    const next = Math.max(d.exists ? Number(d.data().n) || 0 : 0, scanned) + 1;
+    tx.set(ref, { n: next, updated_at: new Date().toISOString() });
+    return next;
+  });
+  return `LID-${String(n).padStart(3, "0")}`;
+};
+// Bulk imports (amoImport, switchover) number by scanning; this lifts the
+// counter to the highest LID in use (run on start and every 10 minutes).
+const healLeadCounter = async (db) => {
+  const scanned = await scanMaxLead(db);
+  const ref = db.collection("counters").doc("leads");
+  await db.runTransaction(async (tx) => {
+    const d = await tx.get(ref);
+    const cur = d.exists ? Number(d.data().n) || 0 : 0;
+    if (scanned > cur || !d.exists) tx.set(ref, { n: Math.max(cur, scanned), updated_at: new Date().toISOString() });
+  });
 };
 
 const findByPhone = async (db, collection, phone) => {
@@ -126,4 +151,4 @@ const createLead = async (db, fields, sourceId = fields.source ? slugify(fields.
   return { id: ref.id, lead_number };
 };
 
-module.exports = { ERP_LEADS_ON, slugify, normalizePhone, nextLeadNumber, findByPhone, blankLead, createLead, startLead, dueIn };
+module.exports = { ERP_LEADS_ON, slugify, normalizePhone, nextLeadNumber, healLeadCounter, findByPhone, blankLead, createLead, startLead, dueIn };

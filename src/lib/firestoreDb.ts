@@ -316,10 +316,15 @@ export const subscribeOne = <T>(
   name: string,
   id: string,
   onData: (row: WithId<T> | null) => void,
+  onError?: (err: Error) => void,
 ): Unsubscribe =>
-  onSnapshot(doc(db, name, id), (snap) => {
-    onData(snap.exists() ? ({ id: snap.id, ...(snap.data() as T) } as WithId<T>) : null);
-  });
+  onSnapshot(
+    doc(db, name, id),
+    (snap) => {
+      onData(snap.exists() ? ({ id: snap.id, ...(snap.data() as T) } as WithId<T>) : null);
+    },
+    (err) => onError?.(err),
+  );
 
 export const getOne = async <T>(
   name: string,

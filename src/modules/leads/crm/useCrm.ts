@@ -44,15 +44,32 @@ export function useCrm(enabled = true) {
     // A manager sees only their own leads, and the new ones nobody took yet
     // (to take with «Qabul qildim») — the owner, 2026-11-26: «sotuv
     // bo'limida faqat manager o'zini ma'lumotlari o'ziga ko'rinsin».
-    const offLeads = subscribeAll<Lead>(
-      "leads",
-      (rows) => {
-        setClosedIds(new Set(rows.filter((l) => l.status === "lost").map((l) => l.id)));
-        setOwners(ownersOf(rows));
-        setLeads(auth.isAdmin ? rows : rows.filter((l) => visibleToManager(l, email)));
-      },
-      undefined,
-    );
+    const onLeads = (rows: Lead[]) => {
+      setClosedIds(new Set(rows.filter((l) => l.status === "lost").map((l) => l.id)));
+      setOwners(ownersOf(rows));
+      setLeads(auth.isAdmin ? rows : rows.filter((l) => visibleToManager(l, email)));
+    };
+    // A manager reads only their own leads and the unclaimed ones — two
+    // queries the Firestore rules allow (2026-12-14: leads locked to their
+    // mas'ul in the database, not only on screen). The owner reads all.
+    let offLeads: () => void;
+    if (auth.isAdmin) offLeads = subscribeAll<Lead>("leads", onLeads, undefined);
+    else {
+      let mine: Lead[] | null = null;
+      let free: Lead[] | null = null;
+      const merge = () => {
+        if (!mine || !free) return;
+        const m = new Map<string, Lead>();
+        for (const l of [...mine, ...free]) m.set(l.id, l);
+        onLeads([...m.values()]);
+      };
+      const a = subscribeWhere<Lead>("leads", "assigned_to_email", email, (r) => ((mine = r), merge()), undefined, onErr);
+      const b = subscribeWhere<Lead>("leads", "assigned_to_email", "", (r) => ((free = r), merge()), undefined, onErr);
+      offLeads = () => {
+        a();
+        b();
+      };
+    }
     const offTasks = auth.isAdmin
       ? subscribeAll<LeadTask>("lead_tasks", setTasks)
       : subscribeWhere<LeadTask>("lead_tasks", "assigned_to_email", email, setTasks, undefined, onErr);

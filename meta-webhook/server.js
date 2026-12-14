@@ -105,6 +105,9 @@ crmBase.register(app);
 // «Ertadan ERP bo'yicha»: amoCRM's open tasks into the ERP, old leads closed
 // (switchover.js; the owner starts it from the app).
 require("./switchover").create(db, { amo: amocrm }).register(app);
+// «Is there a lead with this phone?» for managers, who may read only their
+// own leads (phoneLeads.js).
+require("./phoneLeads").create(db).register(app);
 // Targetolog — Meta ads with marketolog → admin approval; see targetolog.js.
 const targetolog = groups ? require("./targetolog").create(db, { route: groups.route }) : null;
 // Marketolog video tahlili — see content.js (bot + site upload).
@@ -124,7 +127,7 @@ const taskLate = require("./taskLate").create(db, { telegram: process.env.TELEGR
 const firstTask = require("./firstTask");
 const unclaimed = firstTask.create(db, { telegram: process.env.TELEGRAM_BOT_TOKEN ? require("./telegram").telegram : null });
 const assistant = require("./assistant").register(app, db, hr, groups, marketing, chief, tasks, targetolog, content, recall, debts, amocrm, claims, leadTasks);
-const { ERP_LEADS_ON, slugify, findByPhone: findByPhoneIn, createLead, startLead } = require("./leads");
+const { ERP_LEADS_ON, slugify, findByPhone: findByPhoneIn, createLead, startLead, healLeadCounter } = require("./leads");
 const { pickOpenLead, callStaffEmail, matchStaff, dueIn, needsCallback, normalizePhone: normalizeCallPhone, talkedSeconds, tasksDoneByTalk, talkLabel, acceptByCall } = require("./callLeads");
 // Calls open ERP leads (the ERP's CRM, phase 2) on their own switch, so the
 // Meta form and Instagram leads keep going to the managers as before.
@@ -612,6 +615,10 @@ app.listen(PORT, () => {
   if (leadTasks) leadTasks.start();
   taskLate.start();
   unclaimed.start();
+  // LID counter (counters/leads) never behind the highest number in use.
+  const heal = () => healLeadCounter(db).catch((e) => console.error("LID counter:", e.message));
+  setTimeout(heal, 20e3);
+  setInterval(heal, 10 * 60e3);
   erpTasks.start();
   erpDaily.start();
   salesRank.start();

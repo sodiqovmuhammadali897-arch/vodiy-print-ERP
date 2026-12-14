@@ -615,6 +615,16 @@ service cloud.firestore {
 
     // Everyone in sales sees every lead (the board, duplicate phones,
     // LID numbers — like amoCRM); a manager changes only their own.
+    // The LID counter (lib/numbering.ts, meta-webhook/leads.js; 2026-12-14):
+    // whoever adds leads takes the next number; it only goes up.
+    match /counters/leads {
+      allow read: if isAdmin() || can('leads', 'view');
+      allow create, update: if (isAdmin() || can('leads', 'edit'))
+        && request.resource.data.keys().hasOnly(['n', 'updated_at'])
+        && request.resource.data.n is int
+        && (resource == null || request.resource.data.n > resource.data.n);
+    }
+
     match /leads/{id} {
       allow read: if isAdmin() || can('leads', 'view');
       allow create: if can('leads', 'edit');
