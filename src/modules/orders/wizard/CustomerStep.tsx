@@ -4,6 +4,7 @@ import type { Brand, Customer } from "../../../lib/types";
 import type { OrderPayload } from "../../../lib/orderService";
 import { CUSTOMER_SOURCES, UZBEKISTAN_REGIONS } from "../../../lib/orderConstants";
 import { updateOne } from "../../../lib/firestoreDb";
+import { isPlaceholderName } from "../../../lib/leadReady";
 import CustomerTypeBadge from "../../../components/ui/CustomerTypeBadge";
 import CustomerFormModal from "../../customers/CustomerFormModal";
 
@@ -54,6 +55,29 @@ export default function CustomerStep({
       setRegionError("Saqlanmadi — mijozni tahrirlash huquqi kerak. Rahbarga ayting.");
     }
     setRegionBusy(false);
+  };
+
+  // A «Noma'lum» / «Avtokontakt» customer: the real name is typed here
+  // (lib/leadReady.ts, 2026-12-14) — the order isn't saved without it.
+  const [nameDraft, setNameDraft] = useState("");
+  const [nameBusy, setNameBusy] = useState(false);
+  const [nameError, setNameError] = useState("");
+  const saveName = async () => {
+    if (!selectedCustomer) return;
+    const n = nameDraft.trim();
+    if (isPlaceholderName(n)) return setNameError("Haqiqiy ism yozing (masalan: Akmal Karimov).");
+    const [first_name, ...rest] = n.split(/\s+/);
+    setNameBusy(true);
+    setNameError("");
+    try {
+      await updateOne("customers", selectedCustomer.id, { first_name, last_name: rest.join(" ") });
+      onCustomerCreated({ ...selectedCustomer, first_name, last_name: rest.join(" ") }, null);
+      setQuery(n);
+      setNameDraft("");
+    } catch {
+      setNameError("Saqlanmadi — mijozni tahrirlash huquqi kerak. Rahbarga ayting.");
+    }
+    setNameBusy(false);
   };
 
   // Seed the display text once, when an existing order's customer loads in.
@@ -184,6 +208,30 @@ export default function CustomerStep({
               {selectedCustomer.region && <span className="text-xs font-semibold text-emerald-700">{selectedCustomer.region}</span>}
               <CustomerTypeBadge type={selectedCustomer.customer_type} />
             </div>
+          </div>
+        )}
+        {selectedCustomer && isPlaceholderName(`${selectedCustomer.first_name || ""} ${selectedCustomer.last_name || ""}`) && (
+          <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+            <label className="label text-red-700">Mijozning ismi yozilmagan — bunday nom bilan buyurtma saqlanmaydi. Haqiqiy ismini yozing (majburiy)</label>
+            <div className="flex gap-2">
+              <input
+                className="input border-red-300"
+                placeholder="Mijoz ismi…"
+                value={nameDraft}
+                disabled={nameBusy}
+                onChange={(e) => setNameDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void saveName();
+                  }
+                }}
+              />
+              <button type="button" className="btn-primary" disabled={nameBusy || !nameDraft.trim()} onClick={() => void saveName()}>
+                Saqlash
+              </button>
+            </div>
+            {nameError && <div className="mt-1 text-xs text-red-700">{nameError}</div>}
           </div>
         )}
         {selectedCustomer && !String(selectedCustomer.region || "").trim() && (

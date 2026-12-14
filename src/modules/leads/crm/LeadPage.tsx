@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { subscribeOne, subscribeWhere } from "../../../lib/firestoreDb";
 import { formatDateTime, formatMoney } from "../../../lib/format";
+import { LeadInfoError, leadMissing, MISSING_LABEL, type MissingKey } from "../../../lib/leadReady";
+import { takeFill } from "./fillRequest";
 import {
   BUSINESS_TYPES,
   CRM_COLUMNS,
@@ -97,6 +99,8 @@ export function LeadCard({ id, crm, panel = false, onClose }: { id: string; crm?
   const [msg, setMsg] = useState<string | null>(null);
   const [lost, setLost] = useState(false);
   const [handedTo, setHandedTo] = useState<string | null>(null);
+  // «Dizayn / avans» refused — the customer's details are missing (leadReady.ts).
+  const [missing, setMissing] = useState<MissingKey[] | null>(() => takeFill(id));
   const [note, setNote] = useState("");
   const noteImgs = useImageAttach();
   const taskImgs = useImageAttach();
@@ -227,21 +231,63 @@ export function LeadCard({ id, crm, panel = false, onClose }: { id: string; crm?
       if (handing && o) setHandedTo(o.name);
     }, "Saqlandi");
   };
-  const move = (c: CrmColumn) =>
-    run(async () => {
+  const move = (c: CrmColumn) => {
+    if (!MANUAL_COLUMNS.includes(c) && !lead.converted_order_id) {
+      const m = leadMissing(lead);
+      if (m.length) {
+        setMissing(m);
+        setMsg(null);
+        return;
+      }
+    }
+    return run(async () => {
       if (
         !MANUAL_COLUMNS.includes(c) &&
         !lead.converted_order_id &&
         !window.confirm("Yutildimi? Mijoz va buyurtma qoralamasi ochiladi.")
       )
         return;
-      const r = await moveToColumn(lead, c, actor);
-      if (r.orderId && !lead.converted_order_id)
-        navigate(`/orders/${r.orderId}/edit`);
+      try {
+        const r = await moveToColumn(lead, c, actor);
+        if (r.orderId && !lead.converted_order_id)
+          navigate(`/orders/${r.orderId}/edit`);
+      } catch (e) {
+        if (e instanceof LeadInfoError) return setMissing(e.missing);
+        throw e;
+      }
     });
+  };
+  // Live: what the saved lead still lacks, and which fields to paint red.
+  const savedMissing = missing ? leadMissing(lead) : [];
+  const formMissing = missing ? leadMissing(form) : [];
+  const bad = (k: MissingKey) => formMissing.includes(k);
 
   return (
     <div className="space-y-4">
+      {missing && !lead.converted_order_id && (
+        savedMissing.length ? (
+          <div className="rounded-xl border border-rose-400 bg-rose-50 px-4 py-3 text-rose-900 dark:border-rose-700 dark:bg-rose-950/60 dark:text-rose-100">
+            <div className="font-bold">⚠️ Buyurtmaga o'tkazib bo'lmaydi — mijoz ma'lumotlari kiritilmagan</div>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {savedMissing.map((k) => (
+                <span key={k} className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-800 dark:bg-rose-900/60 dark:text-rose-100">
+                  {MISSING_LABEL[k]}
+                </span>
+              ))}
+            </div>
+            <div className="mt-1.5 text-sm text-rose-700 dark:text-rose-200">
+              Qizil maydonlarni to'ldirib, «Saqlash»ni bosing — keyin bosqichni «Dizayn / avans»ga qayta o'tkazing.
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-100">
+            <span>✅ Mijoz ma'lumotlari to'ldirildi — endi bosqichni «Dizayn / avans»ga o'tkazishingiz mumkin.</span>
+            <button type="button" className="text-emerald-700 underline dark:text-emerald-300" onClick={() => setMissing(null)}>
+              Yopish
+            </button>
+          </div>
+        )
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           {panel ? (
@@ -412,8 +458,10 @@ export function LeadCard({ id, crm, panel = false, onClose }: { id: string; crm?
             label="Ism"
             v={form.full_name}
             on={(v) => set({ full_name: v })}
+            bad={bad("full_name")}
+            hint="Haqiqiy ismni yozing"
           />
-          <Txt label="Telefon" v={form.phone} on={(v) => set({ phone: v })} />
+          <Txt label="Telefon" v={form.phone} on={(v) => set({ phone: v })} bad={bad("phone")} hint="To'liq raqam kerak" />
           <Txt
             label="Brend nomi"
             v={form.brand}
@@ -453,6 +501,8 @@ export function LeadCard({ id, crm, panel = false, onClose }: { id: string; crm?
             v={form.region}
             on={(v) => set({ region: v })}
             options={REGIONS}
+            bad={bad("region")}
+            hint="Viloyatni tanlang"
           />
           <Sel
             label="Biznes turi"
@@ -465,6 +515,8 @@ export function LeadCard({ id, crm, panel = false, onClose }: { id: string; crm?
             v={form.product_types || []}
             on={(v) => set({ product_types: v })}
             options={PRODUCT_TYPES}
+            bad={bad("product_types")}
+            hint="Kamida bittasini tanlang"
           />
           <Sel
             label="Buyurtma hajmi"
@@ -744,22 +796,32 @@ function Row({
     </div>
   );
 }
+// A required field still empty when «Dizayn / avans» was refused (leadReady.ts).
+const BAD = "border-rose-500 ring-2 ring-rose-500/20";
+function Hint({ bad, hint }: { bad?: boolean; hint?: string }) {
+  return bad && hint ? <div className="mt-0.5 text-xs text-rose-600 dark:text-rose-300">{hint}</div> : null;
+}
 function Txt({
   label,
   v,
   on,
+  bad,
+  hint,
 }: {
   label: string;
   v?: string;
   on: (v: string) => void;
+  bad?: boolean;
+  hint?: string;
 }) {
   return (
-    <Row label={label}>
+    <Row label={bad ? `${label} *` : label}>
       <input
-        className="input py-1"
+        className={`input py-1 ${bad ? BAD : ""}`}
         value={v || ""}
         onChange={(e) => on(e.target.value)}
       />
+      <Hint bad={bad} hint={hint} />
     </Row>
   );
 }
@@ -768,19 +830,23 @@ function Sel({
   v,
   on,
   options,
+  bad,
+  hint,
 }: {
   label: string;
   v?: string;
   on: (v: string) => void;
   options: (string | [string, string])[];
+  bad?: boolean;
+  hint?: string;
 }) {
   const opts = options.map((o) =>
     Array.isArray(o) ? o : ([o, o] as [string, string]),
   );
   return (
-    <Row label={label}>
+    <Row label={bad ? `${label} *` : label}>
       <select
-        className="input py-1"
+        className={`input py-1 ${bad ? BAD : ""}`}
         value={v || ""}
         onChange={(e) => on(e.target.value)}
       >
@@ -792,6 +858,7 @@ function Sel({
           </option>
         ))}
       </select>
+      <Hint bad={bad} hint={hint} />
     </Row>
   );
 }
@@ -800,15 +867,19 @@ function Multi({
   v,
   on,
   options,
+  bad,
+  hint,
 }: {
   label: string;
   v: string[];
   on: (v: string[]) => void;
   options: string[];
+  bad?: boolean;
+  hint?: string;
 }) {
   return (
-    <Row label={label}>
-      <div className="flex flex-wrap gap-1">
+    <Row label={bad ? `${label} *` : label}>
+      <div className={`flex flex-wrap gap-1 ${bad ? "rounded-lg p-1 " + BAD + " border" : ""}`}>
         {v.map((x) => (
           <button
             key={x}
@@ -833,6 +904,7 @@ function Multi({
             ))}
         </select>
       </div>
+      <Hint bad={bad} hint={hint} />
     </Row>
   );
 }

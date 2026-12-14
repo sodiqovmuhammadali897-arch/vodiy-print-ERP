@@ -4,6 +4,7 @@ import { saveOrder } from "./orderService";
 import { logLeadActivity } from "./leadActivity";
 import { findCustomerByPhone } from "./duplicateCheck";
 import type { Lead } from "./types";
+import { isPlaceholderName, LeadInfoError, leadMissing } from "./leadReady";
 
 // Creates (or reuses, by phone) the real Customer + a minimal Order a
 // lead becomes the moment it reaches "Avans" — called from the Kanban
@@ -15,6 +16,9 @@ export const convertLeadToCustomer = async (
   actorEmail: string,
   actorName: string,
 ): Promise<{ customerId: string; orderId: string; reusedExistingCustomer: boolean }> => {
+  // No order without the customer's details (lib/leadReady.ts, 2026-12-14).
+  const missing = leadMissing(lead);
+  if (missing.length) throw new LeadInfoError(missing);
   const existing = lead.phone ? await findCustomerByPhone(lead.phone) : null;
 
   let customerId: string;
@@ -22,6 +26,15 @@ export const convertLeadToCustomer = async (
   if (existing) {
     customerId = existing.id;
     reusedExistingCustomer = true;
+    // An earlier «Noma'lum» / «Avtokontakt» customer of this phone gets the
+    // lead's real name (and region, if it had none) — needs customers edit.
+    const fix: Record<string, string> = {};
+    if (isPlaceholderName(`${existing.first_name || ""} ${existing.last_name || ""}`)) {
+      const [f, ...r] = lead.full_name.trim().split(/\s+/);
+      Object.assign(fix, { first_name: f, last_name: r.join(" ") });
+    }
+    if (!String(existing.region || "").trim() && lead.region) fix.region = lead.region;
+    if (Object.keys(fix).length) await updateOne("customers", existing.id, fix).catch(() => undefined);
   } else {
     const customer_number = await nextCustomerNumber();
     const [first_name, ...rest] = lead.full_name.trim().split(/\s+/);

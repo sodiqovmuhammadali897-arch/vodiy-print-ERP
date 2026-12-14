@@ -1177,6 +1177,24 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   moderate, 0 high. Left for later, one at a time with testing: firebase
   12 → 13, react-router 6 → 7, vite 5 → 8 + vitest 2 → 5, firebase-admin
   12 → 14 (server + functions).
+- **No order without the customer's details — 2026-12-14** (owner, with
+  Mijozlar showing «Noma'lum (qo'ng'iroq)» and «Avtokontakt +998…»
+  customers: «buyurtma olindiga o'tkazayotganda mijoz to'liq malumoti
+  yozilmasa o'tmasin, tepada malumotlar kiritilmadi chiqsin»; mockup
+  approved «ha boshla»). `src/lib/leadReady.ts`: `isPlaceholderName`
+  (empty, digits only, Noma'lum…, Avtokontakt/Автоконтакт, Без имени…),
+  `leadMissing` = Ism (real), Telefon (9 digits), Viloyat, Mahsulot
+  (product_types or interested_product_name); `LeadInfoError`.
+  `convertLeadToCustomer` refuses without them (every path), and gives an
+  existing placeholder-named customer of that phone the lead's name/region.
+  Lead card: «Dizayn / avans» / «Yutildi → buyurtma» → red banner on top +
+  red fields (`missing` state; green «to'ldirildi» once saved); boards
+  (MinimalBoard, LeadsBoard) refuse the drop, say «LID-… o'tmadi — …» and
+  open the card with the banner (`crm/fillRequest.ts`). Order wizard:
+  `customerNameProblem` blocks a new order / draft made real for such a
+  customer; CustomerStep has a red «Mijoz ismi…» box that renames it. The
+  customer form refuses placeholder names. Existing such customers were not
+  touched (asked the owner about a «ismi yo'q» filter — no answer yet).
 - **Lavozim — 2026-12-01** (owner, with the «Hamma menejerlar» picker
   showing Dilmurodjon, Jamila and test: «ishlab chiqarish deb belgilanganda
   sotuv managerlariga oid ro'yxatda ularni ismi ko'rinmasin»): Xodimlar

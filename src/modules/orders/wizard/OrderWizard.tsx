@@ -1,6 +1,7 @@
 import { shouldCelebrate } from "../../../lib/celebrate";
 import { announceOrder } from "../../../lib/celebrateService";
 import { regionProblem } from "../../../lib/orderRegion";
+import { customerNameProblem } from "../../../lib/leadReady";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -376,6 +377,12 @@ export default function OrderWizard() {
     const filteredProducts = products.filter((p) => p.product_name.trim() || p.quantity > 0);
     if (!payload.title.trim() && !filteredProducts[0]?.product_name) {
       setError("Buyurtma nomi yoki mahsulot kiritilishi shart");
+      return;
+    }
+    const noName = customerNameProblem(linkedCustomer, { asDraft, isNew, wasDraft });
+    if (noName) {
+      setError(noName);
+      setStep(0);
       return;
     }
     const noRegion = regionProblem(linkedCustomer, { asDraft, isNew, wasDraft });

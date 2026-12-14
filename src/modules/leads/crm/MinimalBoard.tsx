@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Loader2, Plus, Search, X } from "lucide-react";
-import { CRM_COLUMNS, columnOf, dueLabel, isOldLead, matchesLead, needsTask, nextTask, taskState, type CrmColumn } from "../../../lib/crm";
+import { CRM_COLUMNS, MANUAL_COLUMNS, columnOf, dueLabel, isOldLead, matchesLead, needsTask, nextTask, taskState, type CrmColumn } from "../../../lib/crm";
 import { agoLabel, boardCounts, cardDate, passes, type BoardFilter, type BoardRow } from "../../../lib/boardFilters";
 import { claimLead, moveToColumn } from "../../../lib/crmService";
+import { leadMissing, missingText } from "../../../lib/leadReady";
+import { requestFill } from "./fillRequest";
 import { sectionLabel } from "../../../lib/crmSettings";
 import { formatMoney } from "../../../lib/format";
 import type { Lead } from "../../../lib/types";
@@ -105,6 +107,17 @@ export default function MinimalBoard({ crm }: { crm: CrmData }) {
     setDragId(null);
     setOverCol(null);
     if (!lead || columnOf(lead, orders) === col) return;
+    // No order without the customer's details (lib/leadReady.ts): the card
+    // opens with the missing fields in red instead.
+    if (!MANUAL_COLUMNS.includes(col) && !lead.converted_order_id) {
+      const miss = leadMissing(lead);
+      if (miss.length) {
+        setMsg(`⚠️ ${lead.lead_number || "Lid"} o'tmadi — mijoz ma'lumotlari to'liq emas: ${missingText(miss)}. Lid kartasi ochildi — to'ldiring.`);
+        requestFill(lead.id, miss);
+        navigate(leadHref(lead.id));
+        return;
+      }
+    }
     if (!["new", "accepted", "info_given", "offer"].includes(col) && !needsTask(col) && !lead.converted_order_id) {
       if (!window.confirm(`«${lead.full_name || lead.brand}» — yutildimi? Mijoz va buyurtma qoralamasi ochiladi.`)) return;
     }

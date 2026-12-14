@@ -11,6 +11,7 @@ import {
 import { formatMoneyShort } from "../../../lib/format";
 import {
   CRM_COLUMNS,
+  MANUAL_COLUMNS,
   boardStats,
   columnOf,
   isOldLead,
@@ -22,6 +23,8 @@ import {
   type CrmColumn,
 } from "../../../lib/crm";
 import { claimLead, moveToColumn } from "../../../lib/crmService";
+import { leadMissing, missingText } from "../../../lib/leadReady";
+import { requestFill } from "./fillRequest";
 import type { Lead } from "../../../lib/types";
 import { useCrm, type CrmData } from "./useCrm";
 import { useLeadHref } from "./leadLink";
@@ -127,6 +130,17 @@ export default function LeadsBoard({ mode, crm }: { mode?: "board" | "tasks"; cr
     setDragId(null);
     setOverCol(null);
     if (!lead || columnOf(lead, orders) === col) return;
+    // No order without the customer's details (lib/leadReady.ts): the card
+    // opens with the missing fields in red instead.
+    if (!MANUAL_COLUMNS.includes(col) && !lead.converted_order_id) {
+      const miss = leadMissing(lead);
+      if (miss.length) {
+        setMsg(`⚠️ ${lead.lead_number || "Lid"} o'tmadi — mijoz ma'lumotlari to'liq emas: ${missingText(miss)}. Lid kartasi ochildi — to'ldiring.`);
+        requestFill(lead.id, miss);
+        navigate(leadHref(lead.id));
+        return;
+      }
+    }
     if (
       col !== "new" &&
       col !== "accepted" &&

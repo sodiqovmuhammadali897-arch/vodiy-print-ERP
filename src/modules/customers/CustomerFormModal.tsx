@@ -6,6 +6,7 @@ import { CUSTOMER_SOURCES, CUSTOMER_TYPES, INDUSTRIES, UZBEKISTAN_REGIONS } from
 import { ensureBrandForCustomer } from "../../lib/brandSync";
 import type { Brand, Customer, Manager } from "../../lib/types";
 import { friendlyError } from "../../lib/errors";
+import { isPlaceholderName } from "../../lib/leadReady";
 
 type Props = {
   open: boolean;
@@ -90,6 +91,7 @@ export default function CustomerFormModal({
 
   const submit = async () => {
     if (!fullName.trim()) return setError("Ism familiya kiritilishi shart");
+    if (isPlaceholderName(fullName)) return setError("Mijozning haqiqiy ismini yozing — «Noma'lum», «Avtokontakt» yoki faqat raqam bo'lmasin");
     if (!form.phone.trim()) return setError("Telefon raqami kiritilishi shart");
     if (!form.region.trim()) return setError("Viloyatni tanlang — viloyatsiz mijoz va buyurtma kiritilmaydi");
     const normalizedPhone = form.phone.replace(/\D/g, "");
