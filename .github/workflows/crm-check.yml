@@ -50,6 +50,11 @@ jobs:
               const staff = sdocs.map((d) => ({ email: d.id.toLowerCase(), name: d.data().full_name || "?" }));
               const nameOf = (e) => (staff.find((s) => s.email === String(e || "").toLowerCase()) || {}).name || (e ? "boshqa" : "mas'ulsiz");
               const leads = (await db.collection("leads").get()).docs.map((d) => d.data());
+              // LID counter (counters/leads, 2026-12-14) vs the highest number in use; leads with no mas'ul field.
+              const ctr = ((await db.collection("counters").doc("leads").get()).data() || {}).n;
+              const maxLid = Math.max(0, ...leads.map((l) => Number((/^LID-(\d+)$/.exec(l.lead_number || "") || [])[1]) || 0));
+              const dupLid = leads.length - new Set(leads.map((l) => l.lead_number)).size;
+              console.log(`== LID counter: ${ctr ?? "—"}; highest LID: ${maxLid}; duplicate numbers: ${dupLid}; leads without assigned_to_email field: ${leads.filter((l) => !("assigned_to_email" in l)).length}`);
               const cut = "2026-11-24T19:00:00.000Z";
               const open = leads.filter((l) => l.status !== "lost" && !l.converted_order_id);
               console.log(`== leads: ${leads.length}; open (no order) ${open.length}: before 25.11 ${open.filter((l) => String(l.created_at) < cut).length}, from 25.11 ${open.filter((l) => String(l.created_at) >= cut).length}`);
