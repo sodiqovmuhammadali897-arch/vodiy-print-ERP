@@ -51,6 +51,11 @@ jobs:
               const A = process.env.META_ADS_TOKEN, acc = process.env.META_AD_ACCOUNT_ID;
               const ad = acc ? await g(`${acc.startsWith("act_") ? acc : "act_" + acc}?fields=name,account_status,currency`, A) : { error: { message: "no ad account" } };
               console.log(err(ad) || `ad account: ${ad.name}; status ${ad.account_status}; ${ad.currency}`);
+              // Every ad account the key can read (2026-12-14: a new BM's account
+              // must show here once it is shared with the old BM's system user).
+              const all = await g(`me/adaccounts?fields=name,account_id,account_status,currency,business{name},insights.date_preset(last_7d){spend}&limit=50`, A);
+              if (err(all)) console.log(`ad accounts the key sees: ${err(all)}`);
+              else for (const x of all.data || []) console.log(`  act_${x.account_id} · ${x.name} · BM: ${x.business?.name || "—"} · status ${x.account_status} · spend 7d: ${x.insights?.data?.[0]?.spend || 0} ${x.currency}${acc && acc.replace(/^act_/, "") === x.account_id ? "  ← ERP o'qiyapti" : ""}`);
               console.log("== What arrived (counts)");
               const ig = (await db.collection("ig_conversations").get()).docs.map((d) => d.data());
               const last = ig.map((c) => c.updated_at).filter(Boolean).sort().pop();
