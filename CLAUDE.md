@@ -1214,6 +1214,28 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   share the new ad account with the old BM (Assign partners, View
   performance) and assign it to vodiy-erp; then set `META_AD_ACCOUNT_ID`.
   `meta-check.yml` now lists every ad account the key sees (BM, 7-day spend).
+- **Leads locked in the database — 2026-12-14** (owner: «ha boshla» to the
+  plan). Stage 1 (app + server): LID numbers from `counters/leads {n}`
+  (`numbering.nextLeadNumber` transaction = max(counter, scan if allowed)+1;
+  server `leads.nextLeadNumber` the same, `healLeadCounter` on start and
+  every 10 min — bulk imports number by scanning); «is there a lead with
+  this phone?» from the server `POST /webhooks/crm/phone-leads`
+  (`meta-webhook/phoneLeads.js`, 30 s cache; customer name/brand only to
+  whom may see the lead) via `src/lib/leadLookup.ts phoneLeads` (NewLeadModal
+  duplicate warning, BasePage «Qayta ishlash», `reopenFromBase` now takes
+  `byPhone`); `useCrm` gives managers two queries (assigned_to_email == me
+  / == ''); LeadPage treats a refused lead as another manager's
+  (`subscribeOne` onError). Stage 2 (rules, deployed the same night after
+  the 19:00 release — everyone had the new app): `leads` read = admin, or
+  leads view AND (assigned_to_email == me or == ''); `lead_activities` read
+  = admin or the lead (get) is mine/unclaimed; `counters/leads` only goes
+  up. Tested in the Firestore emulator (`tests-rules/leads.rules.test.mjs`,
+  20 cases): `resource.data.get('assigned_to_email','')` in the leads rule
+  let an UNFILTERED list through in the emulator — compare the field
+  directly. Real 2026-12-14: counter 1267 = highest LID; every lead has the
+  assigned_to_email field; 357 duplicate lead numbers exist from earlier
+  imports (not fixed). `calls` and `crm_base` stay readable by all leads
+  viewers (Mijozlar bazasi history is shared by the owner's choice).
 - **Lavozim — 2026-12-01** (owner, with the «Hamma menejerlar» picker
   showing Dilmurodjon, Jamila and test: «ishlab chiqarish deb belgilanganda
   sotuv managerlariga oid ro'yxatda ularni ismi ko'rinmasin»): Xodimlar

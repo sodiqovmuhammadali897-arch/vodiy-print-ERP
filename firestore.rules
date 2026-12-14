@@ -613,8 +613,9 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Everyone in sales sees every lead (the board, duplicate phones,
-    // LID numbers — like amoCRM); a manager changes only their own.
+    // Leads are locked to their mas'ul (2026-12-14): the board, duplicate
+    // phones (server /webhooks/crm/phone-leads) and LID numbers (counters/
+    // leads) no longer need every lead. A manager changes only their own.
     // The LID counter (lib/numbering.ts, meta-webhook/leads.js; 2026-12-14):
     // whoever adds leads takes the next number; it only goes up.
     match /counters/leads {
@@ -625,8 +626,17 @@ service cloud.firestore {
         && (resource == null || request.resource.data.n > resource.data.n);
     }
 
+    // A lead is read only by its mas'ul, and an unclaimed one by anyone who
+    // works with leads (to take it with «Qabul qildim»); the owner reads all
+    // (2026-12-14, «lidlarni baza darajasida yopish»). The app asks for
+    // exactly these (useCrm: assigned_to_email == me / == ''). Compare the
+    // field directly — with resource.data.get(…, '') the emulator let an
+    // unfiltered list through (tests-rules/leads.rules.test.mjs).
+    function leadOpenToMe(owner) {
+      return owner == email() || owner == '';
+    }
     match /leads/{id} {
-      allow read: if isAdmin() || can('leads', 'view');
+      allow read: if isAdmin() || (can('leads', 'view') && (resource.data.assigned_to_email == email() || resource.data.assigned_to_email == ''));
       allow create: if can('leads', 'edit');
       // «✅ Qabul qildim»: anyone who edits leads may take an unassigned one for themselves.
       allow update: if isAdmin() || (can('leads', 'edit') && resource.data.assigned_to_email == email())
@@ -649,8 +659,10 @@ service cloud.firestore {
     // Auto-written "Faoliyat" timeline entries — append-only, readable by
     // anyone who can see leads at all (low-sensitivity: action text and
     // names, not financial data).
+    // A lead's timeline: whoever may read the lead (2026-12-14).
     match /lead_activities/{id} {
-      allow read: if isAdmin() || can('leads', 'view');
+      allow read: if isAdmin() || (can('leads', 'view')
+        && leadOpenToMe(get(/databases/$(database)/documents/leads/$(resource.data.lead_id)).data.get('assigned_to_email', '')));
       allow create: if can('leads', 'edit');
       allow update, delete: if isAdmin();
     }
