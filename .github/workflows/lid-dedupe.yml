@@ -1,0 +1,92 @@
+name: Sotuv bo'limi — give duplicate LID numbers new ones (writer — owner's approval)
+
+# Approved by the owner on 2026-12-14 («Boshla»): crm-check found 357 leads
+# whose LID number repeats (left from earlier amoCRM imports). In every group
+# of leads sharing a number, the oldest (created_at) keeps it; the others —
+# and leads with no number at all — get the next numbers from the LID
+# counter (counters/leads), keep the old one in `old_lead_number`, and get a
+# timeline line. mode=preview changes nothing. Counts only — no names or
+# phones. Logged in data_fixes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "preview or apply"
+        default: "preview"
+
+jobs:
+  dedupe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dedupe
+        uses: appleboy/ssh-action@v1
+        env:
+          MODE: ${{ inputs.mode }}
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          envs: MODE
+          command_timeout: 15m
+          script: |
+            cat > /tmp/vp-lid.js <<'JS'
+            const admin = require("/opt/meta-webhook/node_modules/firebase-admin");
+            admin.initializeApp({ credential: admin.credential.cert(require("/opt/meta-webhook/service-account.json")) });
+            const db = admin.firestore();
+            const APPLY = process.env.MODE === "apply";
+            const num = (s) => Number((/^LID-(\d+)$/.exec(s || "") || [])[1]) || 0;
+            (async () => {
+              const leads = (await db.collection("leads").get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+              const groups = new Map();
+              const blank = [];
+              for (const l of leads) {
+                const n = String(l.lead_number || "").trim();
+                if (!/^LID-\d+$/.test(n)) { blank.push(l); continue; }
+                groups.set(n, [...(groups.get(n) || []), l]);
+              }
+              const renumber = [...blank];
+              let dupGroups = 0, biggest = 0;
+              for (const [, g] of groups) {
+                if (g.length < 2) continue;
+                dupGroups++;
+                biggest = Math.max(biggest, g.length);
+                g.sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")) || a.id.localeCompare(b.id));
+                renumber.push(...g.slice(1));
+              }
+              renumber.sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")) || a.id.localeCompare(b.id));
+              const count = (arr, f) => arr.reduce((m, x) => ((m[f(x)] = (m[f(x)] || 0) + 1), m), {});
+              const n = {
+                leads: leads.length,
+                no_number: blank.length,
+                duplicate_groups: dupGroups,
+                biggest_group: biggest,
+                to_renumber: renumber.length,
+                by_source: count(renumber, (l) => l.source || "—"),
+                by_status: count(renumber, (l) => (l.status === "lost" ? "lost" : l.converted_order_id ? "order" : "open")),
+                from_amo: renumber.filter((l) => l.amo_id).length,
+                highest_before: Math.max(0, ...leads.map((l) => num(l.lead_number))),
+              };
+              if (APPLY && renumber.length) {
+                const ref = db.collection("counters").doc("leads");
+                const start = await db.runTransaction(async (tx) => {
+                  const d = await tx.get(ref);
+                  const cur = Math.max(d.exists ? Number(d.data().n) || 0 : 0, n.highest_before);
+                  tx.set(ref, { n: cur + renumber.length, updated_at: new Date().toISOString() });
+                  return cur + 1;
+                });
+                const iso = new Date().toISOString();
+                let i = 0;
+                for (const l of renumber) {
+                  const lid = `LID-${String(start + i++).padStart(3, "0")}`;
+                  await db.collection("leads").doc(l.id).update({ lead_number: lid, old_lead_number: l.lead_number || "", updated_at: iso });
+                  await db.collection("lead_activities").add({ lead_id: l.id, text: `🔢 LID raqami yangilandi: ${l.lead_number || "raqamsiz"} → ${lid} (takror raqam edi)`, actor_email: "system", actor_name: "Tizim", created_at: iso });
+                }
+                n.new_numbers = `LID-${start} … LID-${start + renumber.length - 1}`;
+              }
+              console.log(`== ${APPLY ? "APPLIED" : "PREVIEW"}: ${JSON.stringify(n)}`);
+              if (APPLY) await db.collection("data_fixes").add({ kind: "lid_dedupe", at: new Date().toISOString(), counts: n, approved: "owner 2026-12-14 «Boshla»" });
+              process.exit(0);
+            })().catch((e) => { console.log("failed:", e.message); process.exit(1); });
+            JS
+            cd /opt/meta-webhook && node /tmp/vp-lid.js; rm -f /tmp/vp-lid.js
