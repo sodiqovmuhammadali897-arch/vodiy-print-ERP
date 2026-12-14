@@ -1233,8 +1233,12 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   20 cases): `resource.data.get('assigned_to_email','')` in the leads rule
   let an UNFILTERED list through in the emulator — compare the field
   directly. Real 2026-12-14: counter 1267 = highest LID; every lead has the
-  assigned_to_email field; 357 duplicate lead numbers exist from earlier
-  imports (not fixed). `calls` and `crm_base` stay readable by all leads
+  assigned_to_email field. 357 duplicate lead numbers (pairs; 355 from the
+  amoCRM import; 294 lost, 58 open, 5 with an order) were fixed the same
+  night by `lid-dedupe.yml` (writer, owner «Boshla»): the older lead of each
+  pair kept its number, the other got LID-1268…1624 from the counter,
+  `old_lead_number` kept, a «🔢 LID raqami yangilandi» timeline line; after:
+  0 duplicates, counter 1626 = highest. `calls` and `crm_base` stay readable by all leads
   viewers (Mijozlar bazasi history is shared by the owner's choice).
 - **Lavozim — 2026-12-01** (owner, with the «Hamma menejerlar» picker
   showing Dilmurodjon, Jamila and test: «ishlab chiqarish deb belgilanganda
