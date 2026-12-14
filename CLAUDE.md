@@ -1195,6 +1195,25 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   customer; CustomerStep has a red «Mijoz ismi…» box that renames it. The
   customer form refuses placeholder names. Existing such customers were not
   touched (asked the owner about a «ismi yo'q» filter — no answer yet).
+- **Security headers + staff review — 2026-12-14** (owner: «ERP xavfsiz
+  ishlayaptimi» → «ha boshla»): `deploy/nginx-security.conf` (HSTS 180 d,
+  X-Frame-Options SAMEORIGIN, nosniff, Referrer-Policy) installed by
+  deploy.yml as `/etc/nginx/snippets/vodiyprint-security.conf` and included
+  in the server block and in every location with its own add_header (nginx
+  drops inherited headers there) — tested with nginx 1.24 locally. No CSP
+  yet (could break the app). `staff-check.yml` (read only): every staff
+  record with role, position, edit modules, Telegram, last sign-in from
+  Firebase Auth (emails masked) + sign-in accounts with no staff record.
+  Told the owner: turn on 2-step sign-in for Google, Meta/BM and GitHub;
+  remove ex-staff. Windsor.ai connector (Instagram @vodiyprint_uz, 30-day
+  trial) was connected to Claude the same day — not part of the ERP.
+  **New Meta BM (2026-12-14):** the Page stays in the old «Vodiy Print BM»
+  (leads keep arriving), the NEW ad account is in a new BM, so the ERP's
+  key (system user vodiy-erp, old BM) reads only the old account
+  act_1821152105433074 (0 active campaigns, 0 $ in 7 days). Owner told to
+  share the new ad account with the old BM (Assign partners, View
+  performance) and assign it to vodiy-erp; then set `META_AD_ACCOUNT_ID`.
+  `meta-check.yml` now lists every ad account the key sees (BM, 7-day spend).
 - **Lavozim — 2026-12-01** (owner, with the «Hamma menejerlar» picker
   showing Dilmurodjon, Jamila and test: «ishlab chiqarish deb belgilanganda
   sotuv managerlariga oid ro'yxatda ularni ismi ko'rinmasin»): Xodimlar

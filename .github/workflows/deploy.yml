@@ -82,7 +82,7 @@ jobs:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           password: ${{ secrets.SERVER_PASSWORD }}
-          source: "deploy/nginx-printvodiy.conf"
+          source: "deploy/nginx-printvodiy.conf,deploy/nginx-security.conf"
           target: "/tmp"
 
       - name: Enable site + issue SSL certificate
@@ -92,6 +92,9 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           password: ${{ secrets.SERVER_PASSWORD }}
           script: |
+            # Browser protection headers, included by the site config.
+            echo "${{ secrets.SERVER_SUDO_PASSWORD }}" | sudo -S mkdir -p /etc/nginx/snippets
+            echo "${{ secrets.SERVER_SUDO_PASSWORD }}" | sudo -S cp /tmp/deploy/nginx-security.conf /etc/nginx/snippets/vodiyprint-security.conf
             echo "${{ secrets.SERVER_SUDO_PASSWORD }}" | sudo -S cp /tmp/deploy/nginx-printvodiy.conf /etc/nginx/sites-available/printvodiy.uz
             echo "${{ secrets.SERVER_SUDO_PASSWORD }}" | sudo -S ln -sf /etc/nginx/sites-available/printvodiy.uz /etc/nginx/sites-enabled/printvodiy.uz
             echo "${{ secrets.SERVER_SUDO_PASSWORD }}" | sudo -S rm -f /etc/nginx/sites-enabled/default

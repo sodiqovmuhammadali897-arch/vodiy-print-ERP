@@ -1,0 +1,58 @@
+name: Staff accounts review (read only)
+
+# Run by hand (2026-12-14, owner: «ERP xavfsiz ishlayaptimi» → «ha boshla»):
+# who can get into the ERP and with what. For every staff record: name,
+# role, position, modules they may edit, Telegram linked, last sign-in
+# (Firebase Auth). Then sign-in accounts with no staff record (they see no
+# data). E-mails are masked; no customer data.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Staff
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          command_timeout: 5m
+          script: |
+            cat > /tmp/vp-staff.js <<'JS'
+            const admin = require("/opt/meta-webhook/node_modules/firebase-admin");
+            admin.initializeApp({ credential: admin.credential.cert(require("/opt/meta-webhook/service-account.json")) });
+            const db = admin.firestore();
+            const mask = (e) => { const [u, d] = String(e || "").split("@"); return u ? `${u.slice(0, 2)}***@${d || ""}` : "—"; };
+            const day = (t) => (t ? new Date(t).toISOString().slice(0, 10) : "hech qachon");
+            const ago = (t) => (t ? Math.floor((Date.now() - Date.parse(t)) / 864e5) : null);
+            (async () => {
+              const users = [];
+              let page;
+              do { const r = await admin.auth().listUsers(1000, page); users.push(...r.users); page = r.pageToken; } while (page);
+              const byEmail = new Map(users.map((u) => [String(u.email || "").toLowerCase(), u]));
+              const staff = (await db.collection("staff").get()).docs.map((d) => ({ id: d.id.toLowerCase(), ...d.data() }));
+              console.log(`== Staff records: ${staff.length} · sign-in accounts: ${users.length}`);
+              const rows = staff.map((s) => {
+                const u = byEmail.get(s.id);
+                const last = u?.metadata?.lastSignInTime || null;
+                const edits = Object.entries(s.permissions || {}).filter(([, v]) => v && v.edit).map(([k]) => k);
+                return { s, u, last, edits };
+              }).sort((a, b) => (ago(b.last) ?? 9999) - (ago(a.last) ?? 9999));
+              for (const { s, u, last, edits } of rows) {
+                const a = ago(last);
+                const flag = !u ? "⚠ kirish akkaunti yo'q" : u.disabled ? "⛔ o'chirilgan" : a === null ? "⚠ hech kirmagan" : a > 30 ? `⚠ ${a} kun kirmagan` : "";
+                console.log(`${s.full_name || "(ismsiz)"} · ${mask(s.id)} · rol: ${s.role || "—"}${s.role === "admin" ? " (TO'LIQ HUQUQ)" : ""} · lavozim: ${s.position || "—"} · tahrir: ${s.role === "admin" ? "hammasi" : edits.join(", ") || "yo'q"} · telegram: ${s.telegram_chat_id ? "bor" : "yo'q"} · oxirgi kirish: ${day(last)} ${flag}`);
+              }
+              const admins = staff.filter((s) => s.role === "admin");
+              console.log(`== Admins (full access): ${admins.length} — ${admins.map((s) => s.full_name || mask(s.id)).join(", ")}`);
+              const orphans = users.filter((u) => !staff.some((s) => s.id === String(u.email || "").toLowerCase()));
+              console.log(`== Sign-in accounts with NO staff record (see no data): ${orphans.length}`);
+              for (const u of orphans.sort((a, b) => String(b.metadata.lastSignInTime).localeCompare(String(a.metadata.lastSignInTime))).slice(0, 30))
+                console.log(`  ${mask(u.email)} · provider: ${(u.providerData || []).map((p) => p.providerId).join(",") || "—"} · last sign-in: ${day(u.metadata.lastSignInTime)}${u.disabled ? " · disabled" : ""}`);
+              process.exit(0);
+            })().catch((e) => { console.log("failed:", e.message); process.exit(1); });
+            JS
+            cd /opt/meta-webhook && node /tmp/vp-staff.js; rm -f /tmp/vp-staff.js
