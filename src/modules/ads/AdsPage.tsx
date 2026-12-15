@@ -4,7 +4,7 @@ import { getOne, subscribeAll, subscribeOne, updateOne, upsertOne } from "../../
 import { useAuth } from "../../lib/AuthContext";
 import SpendWhere from "./SpendWhere";
 import AdsSignals from "./AdsSignals";
-import { ADS_DEFAULTS, OPEN_STAGES, cplTone, formatSom, movesFor, type AdsCampaign, type AdsProposal, type AdsSettings, type AdsSummary } from "../../lib/ads";
+import { ADS_DEFAULTS, OPEN_STAGES, cplTone, formatSom, formatUsd, limitsUsd, movesFor, somToUsd, usdOfSom, type AdsCampaign, type AdsProposal, type AdsSettings, type AdsSummary } from "../../lib/ads";
 
 // Reklama: the Targetolog agent's page (meta-webhook/targetolog.js).
 // Today's numbers come from Meta every 2 minutes, the rest every 30;
@@ -152,7 +152,7 @@ export default function AdsPage() {
           </p>
           {summary?.error && <p className="mt-2 text-sm text-rose-600">Oxirgi xato: {summary.error}</p>}
         </Card>
-        {isAdmin && <SettingsCard settings={settings} onSaved={setSettings} />}
+        {isAdmin && <SettingsCard settings={settings} onSaved={setSettings} rate={summary?.rate} />}
       </div>
     );
   }
@@ -160,8 +160,14 @@ export default function AdsPage() {
   const month = summary.month;
   const prev = summary.prev_month_same_days;
   const growth = prev && prev.results ? ((month.results - prev.results) / prev.results) * 100 : null;
+  // Ad money in dollars (2026-12-15): the server keeps so'm = $ × the day's
+  // Central Bank rate, so it is divided back here.
+  const rate = Number(summary.rate) || Number(settings.rate) || ADS_DEFAULTS.rate;
+  const usd$ = (som: number | null | undefined) => usdOfSom(som, rate);
+  const limits = limitsUsd(settings, rate);
+  const monthUsd = somToUsd(month.spend, rate);
   // The real share — over 100% when the limit is passed (it used to stop at 100%).
-  const realPct = (month.spend / Math.max(1, settings.monthly_limit)) * 100;
+  const realPct = (monthUsd / Math.max(0.01, limits.monthly)) * 100;
   const usedPct = Math.min(100, realPct);
   const over = realPct > 100;
   const today = summary.today || { spend: 0, results: 0, cpl: null };
@@ -182,18 +188,16 @@ export default function AdsPage() {
             <div className="text-xs font-semibold uppercase tracking-wider text-white/70">Oylik byudjet</div>
             <span className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold">{(Math.round(realPct * 10) / 10).toString().replace(".", ",")}%</span>
           </div>
-          <div className="mt-1 font-display text-4xl font-extrabold tabular-nums">
-            {formatSom(month.spend)} <span className="text-base font-semibold text-white/75">so'm</span>
-          </div>
+          <div className="mt-1 font-display text-4xl font-extrabold tabular-nums">{formatUsd(monthUsd)}</div>
           <div className="text-xs text-white/75">
-            {formatSom(settings.monthly_limit)} so'm chegaradan{over ? ` · ortiqcha ${formatSom(month.spend - settings.monthly_limit)} so'm` : ""}
-            {summary.rate ? ` · 1 $ = ${formatSom(summary.rate)} (${summary.rate_source === "cbu.uz" ? "Markaziy bank" : "sozlama"})` : ""}
+            {formatUsd(limits.monthly)} chegaradan{over ? ` · ortiqcha ${formatUsd(monthUsd - limits.monthly)}` : ""}
+            {summary.rate ? ` · 1 $ = ${formatSom(summary.rate)} so'm (${summary.rate_source === "cbu.uz" ? "Markaziy bank" : "sozlama"})` : ""}
           </div>
           <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/20">
             <div className="h-full rounded-full bg-white" style={{ width: `${usedPct}%` }} />
           </div>
           <div className="mt-2 text-xs text-white/80">
-            Bugun {formatSom(today.spend)} / {formatSom(settings.daily_limit)} so'm · faol reklamalar kuniga {formatSom(summary.active_daily_budget)} so'm
+            Bugun {usd$(today.spend)} / {formatUsd(limits.daily)} · faol reklamalar kuniga {usd$(summary.active_daily_budget)}
           </div>
         </div>
         <Kpi
@@ -211,8 +215,8 @@ export default function AdsPage() {
             )
           }
         />
-        <Kpi label="Bitta natija narxi" value={month.cpl ? formatSom(month.cpl) : "—"} icon={<Wallet className="h-4 w-4" />} hint={avg ? `30 kunlik o'rtacha ${formatSom(avg)} so'm` : "so'm"} />
-        <Kpi label="Bugun" value={formatSom(today.spend)} icon={<Clock3 className="h-4 w-4" />} hint={`so'm · ${today.results} natija · ${summary.active_campaigns ?? 0} ta faol reklama`} />
+        <Kpi label="Bitta natija narxi" value={month.cpl ? usd$(month.cpl) : "—"} icon={<Wallet className="h-4 w-4" />} hint={avg ? `30 kunlik o'rtacha ${usd$(avg)}` : "dollarda"} />
+        <Kpi label="Bugun" value={usd$(today.spend)} icon={<Clock3 className="h-4 w-4" />} hint={`${today.results} natija · ${summary.active_campaigns ?? 0} ta faol reklama`} />
       </div>
 
       <AdsSignals />
@@ -305,15 +309,15 @@ export default function AdsPage() {
                     <td className="px-3 py-3">
                       <span className={`whitespace-nowrap rounded-lg px-2 py-0.5 text-[11px] font-bold ${st.cls}`}>{st.label}</span>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{c.daily_budget ? formatSom(c.daily_budget) : "—"}</td>
-                    <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{formatSom(c.month.spend)}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{c.daily_budget ? usd$(c.daily_budget) : "—"}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{usd$(c.month.spend)}</td>
                     <td className="px-3 py-3 text-right font-bold tabular-nums text-ink-900">{c.month.results}</td>
                     <td className="px-3 py-3 text-right">
-                      <span className={`whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-bold tabular-nums ${TONE[tone]}`}>{c.month.cpl ? formatSom(c.month.cpl) : "—"}</span>
+                      <span className={`whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-bold tabular-nums ${TONE[tone]}`}>{c.month.cpl ? usd$(c.month.cpl) : "—"}</span>
                     </td>
                     <td className="px-3 py-3 text-right">
                       <span className={`whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-bold tabular-nums ${TONE[tone3]}`}>
-                        {c.d3.spend ? `${formatSom(c.d3.spend)} · ${c.d3.results}` : "—"}
+                        {c.d3.spend ? `${usd$(c.d3.spend)} · ${c.d3.results}` : "—"}
                       </span>
                     </td>
                     <td className="px-5 py-3">
@@ -347,17 +351,23 @@ export default function AdsPage() {
             {!logRows.length && <div className="text-sm text-ink-400">Hali yozuv yo'q</div>}
           </div>
         </Card>
-        {isAdmin && <SettingsCard settings={settings} onSaved={setSettings} />}
+        {isAdmin && <SettingsCard settings={settings} onSaved={setSettings} rate={summary?.rate} />}
       </div>
     </div>
   );
 }
 
-function SettingsCard({ settings, onSaved }: { settings: AdsSettings; onSaved: (s: AdsSettings) => void }) {
-  const [draft, setDraft] = useState(settings);
+function SettingsCard({ settings, onSaved, rate: liveRate }: { settings: AdsSettings; onSaved: (s: AdsSettings) => void; rate?: number | null }) {
+  // Limits are typed in dollars; the so'm fields are kept equal (× today's rate).
+  const rate = Number(liveRate) || Number(settings.rate) || ADS_DEFAULTS.rate;
+  const withUsd = (s: AdsSettings): AdsSettings => {
+    const l = limitsUsd(s, rate);
+    return { ...s, daily_limit_usd: l.daily, monthly_limit_usd: l.monthly };
+  };
+  const [draft, setDraft] = useState(() => withUsd(settings));
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  useEffect(() => setDraft(settings), [settings]);
+  useEffect(() => setDraft(withUsd(settings)), [settings]); // eslint-disable-line react-hooks/exhaustive-deps
   const field = (key: keyof AdsSettings, label: string, hint: string) => (
     <label className="block">
       <span className="text-xs font-semibold text-ink-600">{label}</span>
@@ -365,7 +375,8 @@ function SettingsCard({ settings, onSaved }: { settings: AdsSettings; onSaved: (
         type="number"
         min={0}
         className="input mt-1 tabular-nums"
-        value={draft[key]}
+        step={key.endsWith("_usd") ? "0.01" : undefined}
+        value={draft[key] ?? 0}
         onChange={(e) => {
           setSaved(false);
           setDraft((d) => ({ ...d, [key]: Number(e.target.value) }));
@@ -377,8 +388,11 @@ function SettingsCard({ settings, onSaved }: { settings: AdsSettings; onSaved: (
   const save = async () => {
     setSaving(true);
     try {
-      await upsertOne("ads_settings", "default", { ...draft });
-      onSaved(draft);
+      const d = Number(draft.daily_limit_usd) || 0;
+      const m = Number(draft.monthly_limit_usd) || 0;
+      const next = { ...draft, daily_limit_usd: d, monthly_limit_usd: m, daily_limit: Math.round(d * rate), monthly_limit: Math.round(m * rate) };
+      await upsertOne("ads_settings", "default", { ...next });
+      onSaved(next);
       setSaved(true);
     } finally {
       setSaving(false);
@@ -388,8 +402,8 @@ function SettingsCard({ settings, onSaved }: { settings: AdsSettings; onSaved: (
     <Card>
       <Title icon={<Settings2 className="h-4 w-4" />} title="Chegaralar (faqat admin)" hint="Agent bu chegaradan oshadigan o'zgarishni bajarmaydi" />
       <div className="grid grid-cols-2 gap-3">
-        {field("daily_limit", "Kunlik chegara, so'm", "faol reklamalar jami")}
-        {field("monthly_limit", "Oylik chegara, so'm", "oy oxirigacha bashorat bilan")}
+        {field("daily_limit_usd", "Kunlik chegara, $", "faol reklamalar jami")}
+        {field("monthly_limit_usd", "Oylik chegara, $", "oy oxirigacha bashorat bilan")}
         {field("stop_multiplier", "To'xtatish, × o'rtacha", "lid narxi shuncha marta oshsa")}
         {field("grace_minutes", "Kutish, daqiqa", "ogohlantirishdan keyin")}
         {field("rate", "Zaxira kurs, so'm / $", "kurs Markaziy bankdan avtomatik olinadi; bu faqat cbu.uz javob bermasa")}

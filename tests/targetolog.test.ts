@@ -31,12 +31,13 @@ describe("Reklama hisoboti", () => {
     const adsY = T.adStats([{ ad_id: "1", ad_name: "Paket video", spend: "5", actions: [{ action_type: "lead", value: "5" }] }], 12800, new Set(["1"]));
     const text = T.reportText({ summary: { yesterday: { spend: 64000 }, month: { spend: 640000 } }, adsY, adsM: adsY, yDay: "2026-11-12", erp: 4 });
     expect(text).toContain("📊 Reklama hisoboti — 12.11");
-    expect(text).toContain("5 lid · bitta lid 12 800 so'm");
-    expect(text).toContain("($5.00)");
-    expect(text).toContain("🎬 Paket video — 5 lid · 12 800 so'mdan · 64 000 so'm");
+    // ad money in dollars since 2026-12-15
+    expect(text).toContain("Kecha: $5.00 sarflandi · 5 lid · bitta lid $1.00");
+    expect(text).toContain("🎬 Paket video — 5 lid · $1.00dan · $5.00");
+    expect(text).not.toContain("so'm");
     expect(text).toContain("ERP'ga tushgan Facebook lidlari: 4");
     expect(text).not.toContain("\n\n\n");
     const idle = T.reportText({ summary: { yesterday: { spend: 1000 }, month: { spend: 1000 } }, adsY: T.adStats([{ ad_id: "9", ad_name: "X", spend: "0.1", actions: [] }], 10000), adsM: [], yDay: "2026-11-12" });
-    expect(idle).toContain("⚪ Lidsiz: 1 ta reklama · 1 000 so'm");
+    expect(idle).toContain("⚪ Lidsiz: 1 ta reklama · $0.10");
   });
 });

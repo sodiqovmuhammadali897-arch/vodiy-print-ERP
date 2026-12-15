@@ -1230,8 +1230,17 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   «…print ad account»»), so `metaToken.pickAdAccount` now takes the active
   account with the most spend in the last 7 days (insights.date_preset) —
   once the key can see the new account, the next deploy switches to it.
-  Owner asked (2026-12-15) for the ads money in dollars, not so'm — plan
-  sent, waiting.
+  **Ads money in dollars — 2026-12-15** (owner: «reklama accountdagi pul
+  ma'lumotlari dollarda tursin» → «HA» to the plan): the Reklama page
+  (cards, campaigns, «Har bir dollar qayerga ketdi» tree, placements,
+  video, audience, hours), the 10:00 report, limit alerts and «Agent
+  kuzatuvi» signals show `$` (`lib/ads.ts formatUsd/usdOfSom/limitsUsd`,
+  `meta-webhook/adsMoney.js usdText/moneyText/limitsSom`; so'm ÷ the day's
+  rate where only so'm is stored, the rows' own `usd` where kept). ERP money
+  stays so'm: sales, paid, profit, revenue in the report; ROAS unchanged;
+  CAC in $. Limits are typed in $ (`ads_settings.daily_limit_usd /
+  monthly_limit_usd`, the so'm fields saved = $ × rate for older code;
+  until saved they show so'm ÷ rate).
 - **Leads locked in the database — 2026-12-14** (owner: «ha boshla» to the
   plan). Stage 1 (app + server): LID numbers from `counters/leads {n}`
   (`numbering.nextLeadNumber` transaction = max(counter, scan if allowed)+1;

@@ -169,16 +169,19 @@ async function cbuRate(day, fetchImpl = fetch) {
 }
 
 // Limit checks for today's alert: which lines to send (once a day each).
+const M = require("./adsMoney");
+
 function limitAlerts({ today, month, activeDaily, dailyLimit, monthlyLimit, daysLeft, rate }) {
   const out = [];
-  const som = (n) => `${Math.round(Number(n) || 0).toLocaleString("ru-RU").replace(/[\s ]/g, " ")} so'm`;
+  // Dollars when the rate is known (2026-12-15); the rate line stays in so'm.
+  const som = (n) => M.moneyText(n, rate);
   if (monthlyLimit > 0 && month >= monthlyLimit)
     out.push({ key: "month_over", text: `🔴 Oylik reklama limiti oshdi: ${som(month)} / ${som(monthlyLimit)} — ${String(Math.round((month / monthlyLimit) * 1000) / 10).replace(".", ",")}%, ortiqcha ${som(month - monthlyLimit)}.` });
   else if (monthlyLimit > 0 && month + activeDaily * daysLeft > monthlyLimit * 1.02)
     out.push({ key: "month_forecast", text: `🟠 Shu tezlikda oy oxirigacha ≈ ${som(month + activeDaily * daysLeft)} sarflanadi — oylik limit ${som(monthlyLimit)} dan oshadi.` });
   if (dailyLimit > 0 && today >= dailyLimit) out.push({ key: "day_over", text: `🔴 Bugungi reklama sarfi limitdan oshdi: ${som(today)} / ${som(dailyLimit)}.` });
   if (dailyLimit > 0 && activeDaily > dailyLimit * 1.02) out.push({ key: "budget_over", text: `🟠 Faol reklamalar kuniga ${som(activeDaily)} sarflashga sozlangan — kunlik limit ${som(dailyLimit)} dan ${som(activeDaily - dailyLimit)} ko'p.` });
-  if (out.length && rate) out.push({ key: "_rate", text: `Kurs: 1 $ = ${som(rate)} (Markaziy bank). Budjetga tegmadim — faqat xabar.` });
+  if (out.length && rate) out.push({ key: "_rate", text: `Kurs: 1 $ = ${M.somText(rate)} (Markaziy bank). Budjetga tegmadim — faqat xabar.` });
   return out;
 }
 

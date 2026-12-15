@@ -8,7 +8,11 @@
 
 const DAY = 86400000;
 const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
-const som = (n) => `${Math.round(Number(n) || 0).toLocaleString("ru-RU").replace(/[\s ]/g, " ")} so'm`;
+// Ad money in dollars (2026-12-15): rows keep so'm (= $ × rate), shown as $
+// with the rate the caller passes; ERP sales (revenue) stay in so'm.
+const M = require("./adsMoney");
+let RATE = 0;
+const som = (n) => M.moneyText(n, RATE);
 const pc = (x) => `${String(Math.round(x * 10) / 10).replace(".", ",")}%`;
 const clip = (s, n = 50) => (String(s || "").length > n ? `${String(s).slice(0, n - 1)}…` : String(s || ""));
 
@@ -45,7 +49,8 @@ const total = (days, from, to) => {
 // Hours each signal stays quiet after it was sent.
 const COOLDOWN_H = { nores: 12, cpl: 24, ctr: 72, freq: 72, nosales: 168, good: 168, review: 24, api: 6 };
 
-function signals({ days = [], attr = [], reach = null, adsStatus = [], today }) {
+function signals({ days = [], attr = [], reach = null, adsStatus = [], today, rate = 0 }) {
+  RATE = Number(rate) || 0;
   const out = [];
   const d30 = total(days, addDays(today, -29), today);
   const avg = d30.cpl; // account lead price, 30 days
@@ -129,7 +134,7 @@ function signals({ days = [], attr = [], reach = null, adsStatus = [], today }) 
       if (!s || !s.spend || x.ordered < 2) continue;
       const roas = x.revenue / s.spend;
       if (roas >= 5 && (!s.results || s.spend / s.results <= avg * 1.2))
-        add({ key: `good:${id}`, kind: "good", level: "good", title: `Yaxshi ishlayapti: «${clip(s.name)}»`, evidence: `30 kunda ${som(s.spend)} sarf → ${x.ordered} ta mijoz buyurtma berdi, ${som(x.revenue)} savdo (ROAS ${String(Math.round(roas * 10) / 10).replace(".", ",")}×).`, advice: "Limit ichida shu auditoriyaga ko'proq budjet berish mumkin (qaror — sizniki)." });
+        add({ key: `good:${id}`, kind: "good", level: "good", title: `Yaxshi ishlayapti: «${clip(s.name)}»`, evidence: `30 kunda ${som(s.spend)} sarf → ${x.ordered} ta mijoz buyurtma berdi, ${M.somText(x.revenue)} savdo (ROAS ${String(Math.round(roas * 10) / 10).replace(".", ",")}×).`, advice: "Limit ichida shu auditoriyaga ko'proq budjet berish mumkin (qaror — sizniki)." });
     }
   }
 

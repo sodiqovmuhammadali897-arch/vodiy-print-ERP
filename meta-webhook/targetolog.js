@@ -80,7 +80,10 @@ const OPEN_STAGES = ["warning", "review", "approve", "approved", "executing"];
 const tashkent = (ms = Date.now()) => new Date(ms + TZ_OFFSET_MS);
 const dayOf = (ms = Date.now()) => tashkent(ms).toISOString().slice(0, 10);
 const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
-const som = (n) => `${Math.round(Number(n) || 0).toLocaleString("ru-RU").replace(/[\s ]/g, " ")} so'm`;
+// so'm text — only for ERP money (sales) and the rate now (2026-12-15);
+// ad money is in dollars: M.moneyText(soms, rate) / M.usdText(dollars).
+const M = require("./adsMoney");
+const som = M.somText;
 
 // Stats over a set of days: spend in so'm, results, lead price.
 const sumDays = (days, from, to) => {
@@ -244,7 +247,7 @@ const create = (db, { route, token = process.env.META_ADS_TOKEN, account = proce
       if (a && a.rows) attr.push(...a.rows);
     }
     const reach = (await db.collection("ads_state").doc("reach").get()).data() || null;
-    const list = SG.signals({ days, attr, reach, adsStatus: s.adsStatus || [], today });
+    const list = SG.signals({ days, attr, reach, adsStatus: s.adsStatus || [], today, rate: s.rate || (last && last.rate) || 0 });
     await db.collection("ads_state").doc("signals").set({ items: list, at: new Date().toISOString() });
     return fire(list);
   };
@@ -290,7 +293,7 @@ const create = (db, { route, token = process.env.META_ADS_TOKEN, account = proce
   // Limits: a Telegram line once a day each (read only — never changes ads).
   const alerts = async (cfg, today, todaySpend, monthSpend, activeDaily, rate) => {
     const end = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).getUTCDate();
-    const lines = SP.limitAlerts({ today: todaySpend, month: monthSpend, activeDaily, dailyLimit: Number(cfg.daily_limit), monthlyLimit: Number(cfg.monthly_limit), daysLeft: end - Number(today.slice(8, 10)), rate });
+    const lines = SP.limitAlerts({ today: todaySpend, month: monthSpend, activeDaily, dailyLimit: M.limitsSom(cfg, rate).daily, monthlyLimit: M.limitsSom(cfg, rate).monthly, daysLeft: end - Number(today.slice(8, 10)), rate });
     const real = lines.filter((l) => l.key !== "_rate");
     if (!real.length) return;
     const ref = db.collection("ads_alerts").doc(today);
@@ -500,7 +503,7 @@ const create = (db, { route, token = process.env.META_ADS_TOKEN, account = proce
         campaign_name: c.name,
         target: { kind: "campaign", id: c.id },
         title: `${c.name}: to'xtatish`,
-        reason: `3 kunda ${som(s.spend)} sarflandi, ${s.results} natija${s.cpl ? ` (bittasi ${som(s.cpl)})` : ""}. O'rtacha lid narxi ${som(avg)} — ${mult} baravardan oshdi.`,
+        reason: `3 kunda ${M.moneyText(s.spend, summary.rate)} sarflandi, ${s.results} natija${s.cpl ? ` (bittasi ${M.moneyText(s.cpl, summary.rate)})` : ""}. O'rtacha lid narxi ${M.moneyText(avg, summary.rate)} — ${mult} baravardan oshdi.`,
         deadline_at: new Date(Date.now() + (Number(cfg.grace_minutes) || 120) * 60000).toISOString(),
       });
     }
@@ -515,7 +518,7 @@ const create = (db, { route, token = process.env.META_ADS_TOKEN, account = proce
       if (s.results < 10 || !s.cpl || s.cpl > avg * 0.8) continue;
       const from = c.budget_owner.som;
       const to = Math.round((from * 1.5) / 1000) * 1000;
-      if (summary.active_daily_budget - from + to > Number(cfg.daily_limit)) continue;
+      if (summary.active_daily_budget - from + to > M.limitsSom(cfg, summary.rate).daily) continue;
       await propose({
         type: "budget",
         auto: false,
@@ -523,8 +526,8 @@ const create = (db, { route, token = process.env.META_ADS_TOKEN, account = proce
         campaign_id: c.id,
         campaign_name: c.name,
         target: { kind: c.budget_owner.kind, id: c.budget_owner.id, from_som: from, to_som: to, from_minor: c.budget_owner.minor },
-        title: `${c.name}: byudjet ${som(from)} → ${som(to)}`,
-        reason: `7 kunda ${s.results} natija, bittasi ${som(s.cpl)} (o'rtacha ${som(avg)}). Kunlik byudjetni oshirish taklif qilinadi.`,
+        title: `${c.name}: byudjet ${M.moneyText(from, summary.rate)} → ${M.moneyText(to, summary.rate)}`,
+        reason: `7 kunda ${s.results} natija, bittasi ${M.moneyText(s.cpl, summary.rate)} (o'rtacha ${M.moneyText(avg, summary.rate)}). Kunlik byudjetni oshirish taklif qilinadi.`,
       });
     }
   };
@@ -537,11 +540,13 @@ const create = (db, { route, token = process.env.META_ADS_TOKEN, account = proce
     let newDaily = summary.active_daily_budget;
     if (p.type === "budget") newDaily += p.target.to_som - p.target.from_som;
     if (p.type === "resume" && camp && !camp.active) newDaily += camp.daily_budget;
-    if (newDaily > Number(cfg.daily_limit)) return `Kunlik chegara ${som(cfg.daily_limit)}: faol reklamalar jami ${som(newDaily)} bo'lib qoladi`;
+    const lim = M.limitsSom(cfg, last.rate);
+    const $ = (n) => M.moneyText(n, last.rate);
+    if (newDaily > lim.daily) return `Kunlik chegara ${$(lim.daily)}: faol reklamalar jami ${$(newDaily)} bo'lib qoladi`;
     const [y, m] = today.split("-").map(Number);
     const daysLeft = new Date(Date.UTC(y, m, 0)).getUTCDate() - Number(today.slice(8, 10));
     const projected = summary.month.spend + newDaily * daysLeft;
-    if (projected > Number(cfg.monthly_limit)) return `Oylik chegara ${som(cfg.monthly_limit)}: oy oxirigacha ${som(projected)} bo'lib qoladi`;
+    if (projected > lim.monthly) return `Oylik chegara ${$(lim.monthly)}: oy oxirigacha ${$(projected)} bo'lib qoladi`;
     return null;
   };
 
@@ -575,7 +580,7 @@ const create = (db, { route, token = process.env.META_ADS_TOKEN, account = proce
         if (p.type === "budget") {
           const toMinor = Math.round((p.target.to_som / last.rate) * last.offset);
           await graph(p.target.id, { daily_budget: toMinor }, "POST");
-          await finish("done", `Kunlik byudjet ${som(p.target.to_som)}`);
+          await finish("done", `Kunlik byudjet ${M.moneyText(p.target.to_som, last.rate)}`);
         } else if (p.type === "resume") {
           await graph(p.target.id, { status: "ACTIVE" }, "POST");
           await finish("done", "Yoqildi");
@@ -722,8 +727,9 @@ const create = (db, { route, token = process.env.META_ADS_TOKEN, account = proce
     if (!CHANGES_ON) return;
     await growth(last);
     // Spending past the daily limit (a budget changed in Meta itself).
-    if (last.summary.active_daily_budget > Number(last.cfg.daily_limit)) {
-      await post(`⚠️ Faol reklamalar kuniga ${som(last.summary.active_daily_budget)} — kunlik chegaradan (${som(last.cfg.daily_limit)}) oshib ketgan. Meta'da byudjetlarni tekshiring.`);
+    const dLim = M.limitsSom(last.cfg, last.rate).daily;
+    if (last.summary.active_daily_budget > dLim) {
+      await post(`⚠️ Faol reklamalar kuniga ${M.moneyText(last.summary.active_daily_budget, last.rate)} — kunlik chegaradan (${M.moneyText(dLim, last.rate)}) oshib ketgan. Meta'da byudjetlarni tekshiring.`);
     }
   };
 
@@ -780,31 +786,34 @@ const create = (db, { route, token = process.env.META_ADS_TOKEN, account = proce
 };
 
 // The report: yesterday's totals, each ad (video), the month so far.
-const usd = (n) => `$${(Math.round(Number(n || 0) * 100) / 100).toFixed(2)}`;
 // Where yesterday's money went: by campaign and by placement, with shares.
 const PLACE = { instagram_reels: "Instagram Reels", instagram_stories: "Instagram Stories", feed: "Lenta", facebook_reels: "Facebook Reels", facebook_stories: "Facebook Stories", instagram_explore: "Instagram Explore", instagram_explore_grid_home: "Instagram Explore", instream_video: "Video ichida", rewarded_video: "Audience Network", instagram_search: "Instagram qidiruv", marketplace: "Marketplace" };
 const placeName = (p) => (p.pos === "feed" ? `${p.plat === "instagram" ? "Instagram" : "Facebook"} lenta` : PLACE[p.pos] || `${p.plat} ${p.pos}`);
 function whereText(dayDoc) {
   if (!dayDoc || !dayDoc.totals || !dayDoc.totals.spend) return [];
+  // Dollars (2026-12-15): ads_days keep each row's usd next to its so'm.
   const total = dayDoc.totals.spend;
+  const $ = M.usdText;
   const pct = (n) => `${Math.round((n / total) * 100)}%`;
   const camps = new Map();
   for (const a of dayDoc.ads || []) {
-    const c = camps.get(a.c) || { name: a.cn, spend: 0, leads: 0 };
+    const c = camps.get(a.c) || { name: a.cn, spend: 0, usd: 0, leads: 0 };
     c.spend += a.spend;
+    c.usd += Number(a.usd) || 0;
     c.leads += a.leads + a.chats;
     camps.set(a.c, c);
   }
   const lines = ["💸 Pul qayerga ketdi (kecha):"];
-  for (const c of [...camps.values()].sort((a, b) => b.spend - a.spend).slice(0, 8)) lines.push(`• ${clip(c.name, 45)} — ${som(c.spend)} (${pct(c.spend)}) · ${c.leads} lid${c.leads ? ` · ${som(Math.round(c.spend / c.leads))}dan` : " ⚠️"}`);
+  for (const c of [...camps.values()].sort((a, b) => b.spend - a.spend).slice(0, 8)) lines.push(`• ${clip(c.name, 45)} — ${$(c.usd)} (${pct(c.spend)}) · ${c.leads} lid${c.leads ? ` · ${$(c.usd / c.leads)}dan` : " ⚠️"}`);
   const places = (dayDoc.placements || []).filter((p) => p.spend > 0);
   if (places.length) lines.push(`📍 Joylashuv: ${places.slice(0, 5).map((p) => `${placeName(p)} ${pct(p.spend)}`).join(" · ")}`);
   const aud = dayDoc.aud || {};
   if (aud.hour && aud.hour.length) {
     const night = aud.hour.filter((h) => Number(h.k) < 6);
     const nSpend = night.reduce((x, h) => x + h.spend, 0);
+    const nUsd = night.reduce((x, h) => x + (Number(h.usd) || 0), 0);
     const nRes = night.reduce((x, h) => x + h.leads + h.chats, 0);
-    if (nSpend > 0) lines.push(`🌙 Kechasi 00–06: ${som(nSpend)} (${pct(nSpend)}) · ${nRes} lid${nRes ? "" : " ⚠️"}`);
+    if (nSpend > 0) lines.push(`🌙 Kechasi 00–06: ${$(nUsd)} (${pct(nSpend)}) · ${nRes} lid${nRes ? "" : " ⚠️"}`);
   }
   if (aud.age && aud.age.length) {
     const g = { male: "erkak", female: "ayol", unknown: "noma'lum" };
@@ -825,24 +834,26 @@ function reportText({ summary, adsY = [], adsM = [], currency = "USD", yDay, erp
   const leadsM = adsM.reduce((s, a) => s + a.leads, 0);
   const usdY = adsY.reduce((s, a) => s + a.usd, 0);
   const usdM = adsM.reduce((s, a) => s + a.usd, 0);
-  const cur = (n) => (currency === "UZS" ? "" : ` (${usd(n)})`);
-  const adLine = (a) => `${a.video ? "🎬" : "🖼"} ${clip(a.name, 60)} — ${a.leads} lid${a.cpl ? ` · ${som(a.cpl)}dan` : ""} · ${som(a.spend)}`;
+  // Ad money in dollars (2026-12-15); a so'm account (UZS) keeps so'm.
+  const $ = (usdN, somN) => (currency === "UZS" ? som(somN) : M.usdText(usdN));
+  const adLine = (a) => `${a.video ? "🎬" : "🖼"} ${clip(a.name, 60)} — ${a.leads} lid${a.leads ? ` · ${$(a.usd / a.leads, a.cpl)}dan` : ""} · ${$(a.usd, a.spend)}`;
   const withLeads = adsY.filter((a) => a.leads);
   const shown = withLeads.slice(0, 12);
   const idle = adsY.filter((a) => !a.leads);
   const idleSpend = idle.reduce((s, a) => s + a.spend, 0);
+  const idleUsd = idle.reduce((s, a) => s + a.usd, 0);
   const lines = [
     `📊 Reklama hisoboti — ${yDay.slice(8, 10)}.${yDay.slice(5, 7)}`,
-    `Kecha: ${som(y.spend)}${cur(usdY)} sarflandi · ${leadsY} lid${leadsY ? ` · bitta lid ${som(Math.round(y.spend / leadsY))}` : ""}`,
+    `Kecha: ${$(usdY, y.spend)} sarflandi · ${leadsY} lid${leadsY ? ` · bitta lid ${$(usdY / leadsY, Math.round(y.spend / leadsY))}` : ""}`,
     erp !== null ? `ERP'ga tushgan Facebook lidlari: ${erp}` : "",
     ...whereText(dayDoc),
     "",
     adsY.length ? "Qaysi reklama nechta lid olib keldi (kecha):" : "Kecha faol reklama bo'lmadi.",
     ...shown.map(adLine),
     withLeads.length > shown.length ? `… yana ${withLeads.length - shown.length} ta` : "",
-    idle.length ? `⚪ Lidsiz: ${idle.length} ta reklama · ${som(idleSpend)}` : "",
+    idle.length ? `⚪ Lidsiz: ${idle.length} ta reklama · ${$(idleUsd, idleSpend)}` : "",
     "",
-    `Oy boshidan: ${som(m.spend)}${cur(usdM)} · ${leadsM} lid${leadsM ? ` · bitta lid ${som(Math.round(m.spend / leadsM))}` : ""}`,
+    `Oy boshidan: ${$(usdM, m.spend)} · ${leadsM} lid${leadsM ? ` · bitta lid ${$(usdM / leadsM, Math.round(m.spend / leadsM))}` : ""}`,
     adsM.length ? `Oyning eng yaxshilari: ${adsM.slice(0, 3).map((a) => `${clip(a.name, 30)} (${a.leads})`).join(", ")}` : "",
     money && money.leads
       ? `💰 Shu oyning reklama lidlaridan: ${money.ordered} tasi buyurtma berdi (${money.orders} ta buyurtma) · ${som(money.revenue)} savdo${m.spend && !(money.from > `${yDay.slice(0, 7)}-01`) ? ` · ROAS ${String(Math.round((money.revenue / m.spend) * 10) / 10).replace(".", ",")}x` : money.from ? ` (lidlar ${money.from.slice(8, 10)}.${money.from.slice(5, 7)} dan)` : ""}`

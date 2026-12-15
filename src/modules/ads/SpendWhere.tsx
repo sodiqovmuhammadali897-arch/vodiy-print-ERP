@@ -5,7 +5,7 @@ import AdsMoney from "./AdsMoney";
 import { useAuth } from "../../lib/AuthContext";
 import { subscribeOne, subscribeSince } from "../../lib/firestoreDb";
 import { PERIODS, addDays, aggregate, aggregateMoney, metrics, pct, pctLabel, periodSpan, type AdsDay, type AttrRow, type Node, type PeriodKey } from "../../lib/adsSpend";
-import { formatSom } from "../../lib/ads";
+import { formatSom, formatUsd } from "../../lib/ads";
 
 // «Har bir so'm qayerga ketdi» (the owner, 2026-11-24: «kunlik hamma
 // budjetni qayerga sarflanayotganini bilishimiz kerak, har bir sent biz
@@ -16,7 +16,9 @@ type Reach = { reach: number; impr: number; from: string; to: string };
 const tashkentDay = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
 const hm = (iso?: string | null) => (iso ? new Date(Date.parse(iso) + 5 * 3600e3).toISOString().slice(11, 16) : "—");
 const n0 = (n: number) => Math.round(n).toLocaleString("ru-RU").replace(/[\s ]/g, " ");
-const usd = (n: number) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
+// Ad money in dollars (2026-12-15); sales stay in so'm.
+const usd = formatUsd;
+const per = (usdSum: number, n: number) => (n > 0 ? usdSum / n : 0);
 
 function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: React.ReactNode; tone?: "bad" }) {
   return (
@@ -88,10 +90,7 @@ export default function SpendWhere({ avgCpl }: { avgCpl: number | null }) {
               </span>
             </button>
           </td>
-          <td className="px-2 text-right tabular-nums">
-            {n0(n.spend)}
-            <div className="text-[10px] font-normal text-ink-400">{usd(n.usd)}</div>
-          </td>
+          <td className="px-2 text-right tabular-nums">{usd(n.usd)}</td>
           <td className="px-2 text-right">
             <div className="flex items-center justify-end gap-1.5 tabular-nums">
               <span className="hidden h-1.5 rounded-full bg-brand-500 sm:inline-block" style={{ width: Math.max(2, share * 0.6) }} />
@@ -102,7 +101,7 @@ export default function SpendWhere({ avgCpl }: { avgCpl: number | null }) {
           <td className="px-2 text-right tabular-nums">{mm.ctr === null ? "—" : pctLabel(mm.ctr)}</td>
           <td className="px-2 text-right tabular-nums">{mm.results}</td>
           <td className="px-2 text-right">
-            <span className={`rounded-md px-1.5 py-0.5 text-xs font-bold tabular-nums ${cplCls(mm.cpl, n.spend)}`}>{mm.cpl ? n0(mm.cpl) : n.spend > 0 ? "lidsiz" : "—"}</span>
+            <span className={`rounded-md px-1.5 py-0.5 text-xs font-bold tabular-nums ${cplCls(mm.cpl, n.spend)}`}>{mm.cpl ? usd(per(n.usd, mm.results)) : n.spend > 0 ? "lidsiz" : "—"}</span>
           </td>
           <td className="pl-2 text-right tabular-nums">{n.erp || "—"}</td>
           {canMoney &&
@@ -133,10 +132,10 @@ export default function SpendWhere({ avgCpl }: { avgCpl: number | null }) {
             <Coins className="h-4 w-4" />
           </span>
           <div>
-            <h3 className="font-display text-[15px] font-bold text-ink-900">Har bir so'm qayerga ketdi</h3>
+            <h3 className="font-display text-[15px] font-bold text-ink-900">Har bir dollar qayerga ketdi</h3>
             <p className="text-xs text-ink-500">
-              Kampaniya → auditoriya (ad set) → video · bugungisi 2 daqiqada yangilanadi ({hm(agg.updated_at)}) · so'm = dollar × shu kungi Markaziy bank kursi
-              {agg.rate ? ` (1 $ = ${formatSom(agg.rate)})` : ""}
+              Kampaniya → auditoriya (ad set) → video · bugungisi 2 daqiqada yangilanadi ({hm(agg.updated_at)}) · reklama puli dollarda, savdo so'mda
+              {agg.rate ? ` (1 $ = ${formatSom(agg.rate)} so'm)` : ""}
             </p>
           </div>
         </div>
@@ -163,20 +162,20 @@ export default function SpendWhere({ avgCpl }: { avgCpl: number | null }) {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="Sarf" value={`${n0(total)} so'm`} hint={`${usd(agg.totals.usd)} · ${agg.days} kun`} />
-            <Stat label="Natija · ERP lid" value={`${m.results} · ${agg.totals.erp}`} hint={m.cpl ? `bitta natija ${n0(m.cpl)} so'm${avgCpl ? ` · 30 kun o'rtacha ${n0(avgCpl)}` : ""}` : total > 0 ? "pul ketdi, natija yo'q" : "—"} tone={total > 0 && !m.results ? "bad" : undefined} />
+            <Stat label="Sarf" value={usd(agg.totals.usd)} hint={`${agg.days} kun`} />
+            <Stat label="Natija · ERP lid" value={`${m.results} · ${agg.totals.erp}`} hint={m.cpl ? `bitta natija ${usd(per(agg.totals.usd, m.results))}${avgCpl && agg.rate ? ` · 30 kun o'rtacha ${usd(avgCpl / agg.rate)}` : ""}` : total > 0 ? "pul ketdi, natija yo'q" : "—"} tone={total > 0 && !m.results ? "bad" : undefined} />
             <Stat label="Qamrov · namoyish" value={periodReach ? n0(periodReach.reach) : "—"} hint={`${n0(agg.totals.impr)} namoyish${periodReach && periodReach.reach ? ` · har kishiga ${(Math.round(((periodReach.impr || agg.totals.impr) / periodReach.reach) * 100) / 100).toString().replace(".", ",")} marta` : period === "custom" ? " · qamrov tanlangan davr uchun yo'q" : ""}`} />
-            <Stat label="Klik · CTR · CPM" value={`${n0(agg.totals.link)} klik`} hint={`CTR ${m.ctr === null ? "—" : pctLabel(m.ctr)} · CPM ${m.cpm === null ? "—" : n0(m.cpm)} · CPC ${m.cpc === null ? "—" : n0(m.cpc)} so'm`} />
+            <Stat label="Klik · CTR · CPM" value={`${n0(agg.totals.link)} klik`} hint={`CTR ${m.ctr === null ? "—" : pctLabel(m.ctr)} · CPM ${agg.totals.impr ? usd((agg.totals.usd / agg.totals.impr) * 1000) : "—"} · CPC ${agg.totals.link ? usd(agg.totals.usd / agg.totals.link) : "—"}`} />
           </div>
 
-          {canMoney && attr.length > 0 && <AdsMoney money={money.total} spend={total} first={money.first} from={span.from} />}
+          {canMoney && attr.length > 0 && <AdsMoney money={money.total} spend={total} spendUsd={agg.totals.usd} first={money.first} from={span.from} />}
 
           <div className="mt-4 overflow-x-auto">
             <table className={`w-full text-sm ${canMoney ? "min-w-[940px]" : "min-w-[760px]"}`}>
               <thead>
                 <tr className="text-[10.5px] uppercase tracking-wider text-ink-500">
                   <th className="pb-2 text-left font-semibold">Nomi</th>
-                  <th className="px-2 pb-2 text-right font-semibold">Sarf, so'm</th>
+                  <th className="px-2 pb-2 text-right font-semibold">Sarf, $</th>
                   <th className="px-2 pb-2 text-right font-semibold">Ulush</th>
                   <th className="px-2 pb-2 text-right font-semibold">Namoyish</th>
                   <th className="px-2 pb-2 text-right font-semibold">CTR</th>
@@ -184,7 +183,7 @@ export default function SpendWhere({ avgCpl }: { avgCpl: number | null }) {
                   <th className="px-2 pb-2 text-right font-semibold">Natija narxi</th>
                   <th className="pb-2 pl-2 text-right font-semibold">ERP lid</th>
                   {canMoney && <th className="pb-2 pl-3 text-right font-semibold">Buyurtma</th>}
-                  {canMoney && <th className="pb-2 pl-3 text-right font-semibold">Savdo · ROAS</th>}
+                  {canMoney && <th className="pb-2 pl-3 text-right font-semibold">Savdo, so'm · ROAS</th>}
                 </tr>
               </thead>
               <tbody>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Clock3, Film, MapPin, Users } from "lucide-react";
 import { subscribeOne } from "../../lib/firestoreDb";
+import { formatUsd } from "../../lib/ads";
 import {
   aggregateAudience,
   aggregateVideos,
@@ -19,7 +20,7 @@ import {
 
 // Reklama 2.0, phase 2: where (placement), which video and how it was
 // watched, who (age/gender, region, device) and when (hour). Same period as
-// «Har bir so'm qayerga ketdi». Audience and video come hourly from Meta.
+// «Har bir dollar qayerga ketdi». Audience and video come hourly from Meta.
 
 type Tab = "place" | "video" | "aud" | "hour";
 const TABS: { key: Tab; label: string; icon: React.ReactNode }[] = [
@@ -32,7 +33,8 @@ const n0 = (n: number) => Math.round(n).toLocaleString("ru-RU").replace(/[\s ]/g
 const share = (a: number, b: number) => pctLabel(pct(a, b));
 
 // One bar row: name · bar · spend and share · results.
-function BarRow({ label, spend, total, results, sub }: { label: string; spend: number; total: number; results: number; sub?: string }) {
+// Money in dollars (2026-12-15): `usd` is shown, `spend` (so'm) only sets the share.
+function BarRow({ label, spend, usd, total, results, sub }: { label: string; spend: number; usd: number; total: number; results: number; sub?: string }) {
   const s = pct(spend, total);
   const idle = spend > 0 && !results;
   return (
@@ -44,10 +46,10 @@ function BarRow({ label, spend, total, results, sub }: { label: string; spend: n
         <span className={`block h-full rounded-full ${idle ? "bg-rose-400" : "bg-brand-500"}`} style={{ width: `${Math.min(100, s)}%` }} />
       </span>
       <span className="w-28 shrink-0 whitespace-nowrap text-right tabular-nums text-ink-700 sm:w-36">
-        {n0(spend)} · {pctLabel(s)}
+        {formatUsd(usd)} · {pctLabel(s)}
       </span>
       <span className={`w-16 shrink-0 text-right text-xs tabular-nums sm:w-24 ${idle ? "font-semibold text-rose-600" : "text-ink-500"}`}>
-        {results ? `${results} · ${n0(spend / results)}` : "natijasiz"}
+        {results ? `${results} · ${formatUsd(usd / results)}` : "natijasiz"}
         {sub ? <span className="block text-[10px] font-normal text-ink-400">{sub}</span> : null}
       </span>
     </div>
@@ -80,7 +82,7 @@ export default function AdsBreakdowns({ days, from, to, placements, spendTotal }
         (placements.length ? (
           <div className="grid gap-x-6 md:grid-cols-2">
             {placements.map((p) => (
-              <BarRow key={`${p.plat}/${p.pos}`} label={placeLabel(p)} spend={p.spend} total={spendTotal} results={res(p)} />
+              <BarRow key={`${p.plat}/${p.pos}`} label={placeLabel(p)} spend={p.spend} usd={p.usd} total={spendTotal} results={res(p)} />
             ))}
           </div>
         ) : (
@@ -132,10 +134,10 @@ export default function AdsBreakdowns({ days, from, to, placements, spendTotal }
                             </span>
                           </div>
                         </td>
-                        <td className="px-2 text-right tabular-nums">{n0(v.spend)}</td>
+                        <td className="px-2 text-right tabular-nums">{formatUsd(v.usd)}</td>
                         <td className="px-2 text-right tabular-nums">
                           {v.results}
-                          <span className={`ml-1 text-xs ${v.cpl ? "text-ink-500" : v.spend > 0 ? "font-semibold text-rose-600" : "text-ink-400"}`}>{v.cpl ? `· ${n0(v.cpl)}` : v.spend > 0 ? "· natijasiz" : ""}</span>
+                          <span className={`ml-1 text-xs ${v.cpl ? "text-ink-500" : v.spend > 0 ? "font-semibold text-rose-600" : "text-ink-400"}`}>{v.cpl && v.results ? `· ${formatUsd(v.usd / v.results)}` : v.spend > 0 ? "· natijasiz" : ""}</span>
                         </td>
                         <td className="px-2 text-right tabular-nums">{n0(v.plays)}</td>
                         <td className="px-2">
@@ -171,20 +173,20 @@ export default function AdsBreakdowns({ days, from, to, placements, spendTotal }
             <div>
               <div className="mb-1 text-xs font-bold uppercase tracking-wider text-ink-500">Yosh va jins</div>
               {aud.age.map((r) => (
-                <BarRow key={r.k} label={ageLabel(r.k)} spend={r.spend} total={total(aud.age)} results={res(r)} />
+                <BarRow key={r.k} label={ageLabel(r.k)} spend={r.spend} usd={r.usd} total={total(aud.age)} results={res(r)} />
               ))}
             </div>
             <div className="space-y-4">
               <div>
                 <div className="mb-1 text-xs font-bold uppercase tracking-wider text-ink-500">Viloyat (Meta bo'yicha)</div>
                 {aud.region.map((r) => (
-                  <BarRow key={r.k} label={regionLabel(r.k)} spend={r.spend} total={total(aud.region)} results={res(r)} />
+                  <BarRow key={r.k} label={regionLabel(r.k)} spend={r.spend} usd={r.usd} total={total(aud.region)} results={res(r)} />
                 ))}
               </div>
               <div>
                 <div className="mb-1 text-xs font-bold uppercase tracking-wider text-ink-500">Qurilma</div>
                 {aud.device.map((r) => (
-                  <BarRow key={r.k} label={deviceLabel(r.k)} spend={r.spend} total={total(aud.device)} results={res(r)} />
+                  <BarRow key={r.k} label={deviceLabel(r.k)} spend={r.spend} usd={r.usd} total={total(aud.device)} results={res(r)} />
                 ))}
               </div>
               <p className="text-[11px] text-ink-400">Viloyat — Meta reklamani qayerda ko'rsatgani; mijozning aniq manzili emas.</p>
@@ -206,7 +208,7 @@ export default function AdsBreakdowns({ days, from, to, placements, spendTotal }
 
 function HourChart({ hours }: { hours: AudRow[] }) {
   const max = Math.max(1, ...hours.map((h) => h.spend));
-  const sum = (from: number, to: number) => hours.slice(from, to).reduce((s, h) => ({ spend: s.spend + h.spend, res: s.res + h.leads + h.chats }), { spend: 0, res: 0 });
+  const sum = (from: number, to: number) => hours.slice(from, to).reduce((s, h) => ({ spend: s.spend + h.spend, usd: s.usd + h.usd, res: s.res + h.leads + h.chats }), { spend: 0, usd: 0, res: 0 });
   const night = sum(0, 6);
   const all = sum(0, 24);
   return (
@@ -217,7 +219,7 @@ function HourChart({ hours }: { hours: AudRow[] }) {
           const night = Number(h.k) < 6;
           const cls = r ? "bg-brand-500" : h.spend > 0 && night ? "bg-rose-400" : "bg-brand-200 dark:bg-brand-900/60";
           return (
-            <div key={h.k} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end" title={`${h.k}:00 — ${n0(h.spend)} so'm · ${r} natija`}>
+            <div key={h.k} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end" title={`${h.k}:00 — ${formatUsd(h.usd)} · ${r} natija`}>
               {r > 0 && <span className="mb-0.5 text-[9px] font-bold text-emerald-600">{r}</span>}
               <span className={`w-full rounded-t ${cls}`} style={{ height: `${Math.max(h.spend ? 2 : 0, (h.spend / max) * 100)}%` }} />
             </div>
@@ -240,7 +242,7 @@ function HourChart({ hours }: { hours: AudRow[] }) {
           <div key={x.label} className={`rounded-xl border px-3 py-2 ${x.spend > 0 && !x.res ? "border-rose-200 bg-rose-50/70 dark:border-rose-900 dark:bg-rose-950/30" : "border-ink-100"}`}>
             <div className="text-xs text-ink-500">{x.label}</div>
             <div className="font-semibold tabular-nums text-ink-900">
-              {n0(x.spend)} so'm · {share(x.spend, all.spend)} · {x.res} natija
+              {formatUsd(x.usd)} · {share(x.spend, all.spend)} · {x.res} natija
             </div>
           </div>
         ))}

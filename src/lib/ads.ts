@@ -66,6 +66,11 @@ export type AdsProposal = {
 export type AdsSettings = {
   daily_limit: number;
   monthly_limit: number;
+  // The limits in dollars (2026-12-15, the owner: «reklama accountdagi pul
+  // ma'lumotlari dollarda tursin»). Set → they win; the so'm fields above are
+  // kept equal to them (× the day's rate) for older code.
+  daily_limit_usd?: number;
+  monthly_limit_usd?: number;
   stop_multiplier: number;
   grace_minutes: number;
   rate: number;
@@ -103,3 +108,24 @@ export function cplTone(cpl: number | null | undefined, avg: number | null | und
 }
 
 export const formatSom = (n: number | null | undefined) => `${Math.round(Number(n) || 0).toLocaleString("ru-RU").replace(/[\s ]/g, " ")}`;
+
+// Ad money is shown in dollars — the ad account's own currency (2026-12-15,
+// the owner: «reklama accountdagi pul ma'lumotlari dollarda tursin»).
+// «$1 234.56». Sums of the ERP (sales, profit) stay in so'm.
+export function formatUsd(n: number | null | undefined): string {
+  const v = Math.round((Number(n) || 0) * 100) / 100;
+  const [i, d] = Math.abs(v).toFixed(2).split(".");
+  return `${v < 0 ? "−" : ""}$${Number(i).toLocaleString("ru-RU").replace(/\s/g, " ")}.${d}`;
+}
+// A so'm figure the server stored (dollars × the day's rate) back in dollars.
+export const somToUsd = (som: number | null | undefined, rate: number | null | undefined) => (Number(rate) > 0 ? (Number(som) || 0) / Number(rate) : 0);
+export const usdOfSom = (som: number | null | undefined, rate: number | null | undefined) => formatUsd(somToUsd(som, rate));
+
+// The limits in dollars: the dollar fields when set, else the so'm ones ÷ rate.
+export function limitsUsd(s: AdsSettings, rate: number): { daily: number; monthly: number } {
+  const r = rate > 0 ? rate : s.rate || ADS_DEFAULTS.rate;
+  return {
+    daily: Number(s.daily_limit_usd) > 0 ? Number(s.daily_limit_usd) : Math.round((s.daily_limit / r) * 100) / 100,
+    monthly: Number(s.monthly_limit_usd) > 0 ? Number(s.monthly_limit_usd) : Math.round((s.monthly_limit / r) * 100) / 100,
+  };
+}
