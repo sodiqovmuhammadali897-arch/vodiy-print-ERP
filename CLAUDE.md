@@ -1230,6 +1230,13 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   «…print ad account»»), so `metaToken.pickAdAccount` now takes the active
   account with the most spend in the last 7 days (insights.date_preset) —
   once the key can see the new account, the next deploy switches to it.
+  **Done 2026-12-15 evening:** the owner shared the account with the old BM
+  and vodiy-erp; the deploy log («Meta ad accounts: …3074 7d $0; …0999 7d
+  $99.72») picked «ad account»; meta-check «← ERP o'qiyapti» on
+  act_29375376415460999; 1 campaign active; month $166.31 · 225 leads ·
+  $0.74 (Dec 1–3 old-account days stay in ads_days history). The first
+  redeploy still took the old one (spend not read that time) — the log line
+  now shows what the picker saw.
   **Ads money in dollars — 2026-12-15** (owner: «reklama accountdagi pul
   ma'lumotlari dollarda tursin» → «HA» to the plan): the Reklama page
   (cards, campaigns, «Har bir dollar qayerga ketdi» tree, placements,
