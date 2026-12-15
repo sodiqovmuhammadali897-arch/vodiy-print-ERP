@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { firstName, isFresh, kpiBonus, shouldCelebrate, orderManagerOf } from "../src/lib/celebrate";
+import { firstName, hiddenFromTeam, isFresh, kpiBonus, shouldCelebrate, orderManagerOf } from "../src/lib/celebrate";
+
+describe("hiddenFromTeam — «Admin buyurtmalari hammaga»", () => {
+  it("shows everything while the switch is on", () => {
+    expect(hiddenFromTeam({ admin_own: true, manager_id: "" }, true)).toBe(false);
+    expect(hiddenFromTeam({ manager_id: "" }, true)).toBe(false);
+  });
+  it("hides only the owner's own sales when off", () => {
+    expect(hiddenFromTeam({ admin_own: true, manager_id: "" }, false)).toBe(true);
+    expect(hiddenFromTeam({ admin_own: false, manager_id: "m1" }, false)).toBe(false);
+    // typed by the owner for a seller: that seller's, stays visible
+    expect(hiddenFromTeam({ admin_own: false, manager_id: "m2" }, false)).toBe(false);
+  });
+  it("older rows without the flag: no seller counts as the admin's", () => {
+    expect(hiddenFromTeam({ manager_id: "" }, false)).toBe(true);
+    expect(hiddenFromTeam({ manager_id: "m1" }, false)).toBe(false);
+  });
+});
 
 describe("«Yangi buyurtma» celebration", () => {
   it("the KPI part is total × rate %, whole so'm", () => {

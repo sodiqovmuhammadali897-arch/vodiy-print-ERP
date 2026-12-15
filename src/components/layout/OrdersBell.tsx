@@ -4,7 +4,8 @@ import { Bell } from "lucide-react";
 import { useAuth } from "../../lib/AuthContext";
 import { subscribeSince } from "../../lib/firestoreDb";
 import { bellManagers, bellSince, bellSummary, bellTime, shortSum, todayRows, unseenCount, type BellRow } from "../../lib/orderBell";
-import { firstName } from "../../lib/celebrate";
+import { firstName, hiddenFromTeam } from "../../lib/celebrate";
+import { useAdminOrdersPublic } from "../../lib/adminOrders";
 
 // The top bar's bell: today's orders of every manager, in a panel that grows
 // out of the bell and goes back into it (lib/orderBell.ts, index.css
@@ -31,8 +32,12 @@ const saveSeen = (email: string, ids: Set<string>) => {
 };
 
 export default function OrdersBell() {
-  const { user } = useAuth();
+  const { user, isAdmin, isManagerAccount } = useAuth();
   const me = (user?.email || "").toLowerCase();
+  // While «Admin buyurtmalari hammaga» is off the team doesn't see the
+  // owner's own sales here (lib/adminOrders.ts); the owner sees all.
+  const adminPublic = useAdminOrdersPublic();
+  const hideAdmin = !(isAdmin && !isManagerAccount) && !adminPublic;
   const navigate = useNavigate();
   const [rows, setRows] = useState<BellRow[]>([]);
   const [state, setState] = useState<"closed" | "open" | "closing">("closed");
@@ -62,7 +67,7 @@ export default function OrdersBell() {
     return () => window.removeEventListener(BELL_IN_EVENT, on);
   }, []);
 
-  const today = useMemo(() => todayRows(rows, now), [rows, now]);
+  const today = useMemo(() => todayRows(hideAdmin ? rows.filter((r) => !hiddenFromTeam(r, false)) : rows, now), [rows, now, hideAdmin]);
   const shown = useMemo(() => (who ? today.filter((r) => String(r.manager_name || "").trim() === who) : today), [today, who]);
   const sum = useMemo(() => bellSummary(shown), [shown]);
   const managers = useMemo(() => bellManagers(today), [today]);

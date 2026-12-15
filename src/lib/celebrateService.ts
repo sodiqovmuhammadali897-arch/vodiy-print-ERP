@@ -15,7 +15,7 @@ export async function announceOrder(o: {
   orderId: string;
   customer: string;
   managerName: string;
-  actor: { email: string; name: string; managerId: string | null | undefined };
+  actor: { email: string; name: string; managerId: string | null | undefined; isAdmin?: boolean };
 }): Promise<void> {
   const now = new Date();
   const managers = await listAll<Manager>("managers").catch(() => [] as Manager[]);
@@ -45,6 +45,7 @@ export async function announceOrder(o: {
     manager_id: mgr?.id || "",
     kpi: mgr ? kpi : 0,
     rate_pct: ratePct,
+    admin_own: !!o.actor.isAdmin && !mgr,
   };
   const mine = !!mgr && !!o.actor.managerId && mgr.id === o.actor.managerId;
   const detail: CelebrateDetail = { ...row, ratePct, kpi, mine: mine || (!mgr && !!o.actor.managerId), hasManager: !!mgr };

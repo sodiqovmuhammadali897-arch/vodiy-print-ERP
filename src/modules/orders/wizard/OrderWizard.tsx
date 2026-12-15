@@ -357,7 +357,7 @@ export default function OrderWizard() {
       orderId,
       customer: c ? c.company || [c.first_name, c.last_name].filter(Boolean).join(" ") : payload.title,
       managerName: payload.manager_name || "",
-      actor: { email: (user?.email || "").toLowerCase(), name: staff?.full_name || user?.email || "", managerId: staff?.report_manager_id },
+      actor: { email: (user?.email || "").toLowerCase(), name: staff?.full_name || user?.email || "", managerId: staff?.report_manager_id, isAdmin: staff?.role === "admin" },
     });
   };
 

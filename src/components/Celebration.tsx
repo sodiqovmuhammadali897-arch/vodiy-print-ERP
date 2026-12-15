@@ -4,7 +4,8 @@ import { useAuth } from "../lib/AuthContext";
 import { subscribeNewSince } from "../lib/firestoreDb";
 import { formatMoney } from "../lib/format";
 import { BELL_IN_EVENT } from "./layout/OrdersBell";
-import { CELEBRATE_EVENT, firstName, type CelebrateDetail, type Celebration as Row } from "../lib/celebrate";
+import { CELEBRATE_EVENT, firstName, hiddenFromTeam, type CelebrateDetail, type Celebration as Row } from "../lib/celebrate";
+import { useAdminOrdersPublic } from "../lib/adminOrders";
 
 // Mounted once in the Layout. A new order I saved → the dialog with the sound
 // and confetti (window event from the order wizard); one typed by someone
@@ -13,9 +14,15 @@ import { CELEBRATE_EVENT, firstName, type CelebrateDetail, type Celebration as R
 const COLORS = ["#f43f5e", "#facc15", "#22c55e", "#3b82f6", "#a855f7", "#fb923c"];
 
 export default function Celebration() {
-  const { user, staff } = useAuth();
+  const { user, staff, isAdmin, isManagerAccount } = useAuth();
   const me = (user?.email || "").toLowerCase();
   const myManagerId = staff?.report_manager_id || "";
+  // The owner sees every order; the team doesn't see the owner's own sales
+  // while «Admin buyurtmalari hammaga» is off (lib/adminOrders.ts).
+  const owner = isAdmin && !isManagerAccount;
+  const adminPublic = useAdminOrdersPublic();
+  const hideRef = useRef(false);
+  hideRef.current = !owner && !adminPublic;
   const [mine, setMine] = useState<CelebrateDetail | null>(null);
   const [toasts, setToasts] = useState<(Row & { id: string })[]>([]);
   // Not «created after I opened the page» by the clock: a computer whose clock
@@ -57,7 +64,7 @@ export default function Celebration() {
       const forMe = myManagerId ? fresh.filter((r) => r.manager_id === myManagerId) : [];
       const last = forMe[forMe.length - 1];
       if (last) show({ ...last, kpi: Number(last.kpi) || 0, ratePct: Number(last.rate_pct) || 0, mine: true, hasManager: true });
-      const others = fresh.filter((r) => !forMe.includes(r));
+      const others = fresh.filter((r) => !forMe.includes(r) && !(hideRef.current && hiddenFromTeam(r, false)));
       if (!others.length) return;
       setToasts((cur) => [...cur, ...others].slice(-3));
       // After a few seconds each toast flies into the top bar's bell

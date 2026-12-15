@@ -20,7 +20,19 @@ export type Celebration = {
   manager_id?: string;
   kpi?: number;
   rate_pct?: number;
+  // An admin saved it and it belongs to no seller — the owner's own sale
+  // (2026-12-15). Hidden from the team while «Admin buyurtmalari hammaga»
+  // is off (crm_settings/main.admin_orders_public).
+  admin_own?: boolean;
 };
+
+// Is this row kept from the team? Only the owner's own sales, and only while
+// the switch is off. Rows saved before the flag existed: no seller = admin's.
+export function hiddenFromTeam(r: Pick<Celebration, "admin_own" | "manager_id">, adminOrdersPublic: boolean): boolean {
+  if (adminOrdersPublic) return false;
+  if (typeof r.admin_own === "boolean") return r.admin_own;
+  return !r.manager_id;
+}
 
 export const CELEBRATE_EVENT = "vp:celebrate";
 // `mine`: the one who saved it is the order's seller («Tabriklayman, X!»);

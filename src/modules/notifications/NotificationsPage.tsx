@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Bell, BellOff, Loader, Send } from "lucide-react";
 import { useAuth } from "../../lib/AuthContext";
 import { subscribeOne, upsertOne } from "../../lib/firestoreDb";
+import { setAdminOrdersPublic, useAdminOrdersPublic } from "../../lib/adminOrders";
 import {
   disablePush,
   enablePush,
@@ -45,8 +46,11 @@ function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void 
 }
 
 export default function NotificationsPage() {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, isManagerAccount } = useAuth();
   const email = user?.email?.toLowerCase() || "";
+  const owner = isAdmin && !isManagerAccount;
+  const adminPublic = useAdminOrdersPublic();
+  const [teamMsg, setTeamMsg] = useState("");
   const [state, setState] = useState<PushState | null>(null);
   const [prefs, setPrefs] = useState<PushPrefs>({});
   const [busy, setBusy] = useState(false);
@@ -151,6 +155,29 @@ export default function NotificationsPage() {
           </div>
         ))}
       </div>
+      {owner && (
+        <div className="card divide-y divide-ink-100 px-5">
+          <div className="py-3 text-xs font-semibold uppercase tracking-wide text-ink-500">Jamoaga ko'rinadigan buyurtmalar</div>
+          <div className="flex items-center justify-between gap-4 py-3.5">
+            <div>
+              <div className="text-sm font-medium text-ink-900">Admin buyurtmalari hammaga ko'rinsin</div>
+              <div className="text-xs text-ink-500">
+                {adminPublic
+                  ? "Siz o'zingiz olgan buyurtmalar xodimlarda «yangi buyurtma» xabari va qo'ng'iroqchada ko'rinadi."
+                  : "O'zingiz olgan buyurtmalar faqat sizga ko'rinadi. Menejer nomiga kiritganingiz hammaga ko'rinaveradi."}
+              </div>
+            </div>
+            <Toggle
+              on={adminPublic}
+              onChange={(v) => {
+                setTeamMsg("");
+                setAdminOrdersPublic(v, email).catch((err) => setTeamMsg(err instanceof Error ? err.message : String(err)));
+              }}
+            />
+          </div>
+          {teamMsg && <p className="py-3 text-sm text-red-600">{teamMsg}</p>}
+        </div>
+      )}
       <p className="px-1 text-xs text-ink-500">
         Telegram xabarlari ham kelaveradi. Tanlov hamma qurilmalaringiz uchun bir xil; yoqish esa har bir telefonda alohida.
       </p>

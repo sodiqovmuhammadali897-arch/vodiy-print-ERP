@@ -1004,6 +1004,15 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   `vp:bell-in` → the bell rings (`.bell-ring`, `.badge-bump`). Orders
   entered before 27.11 (no celebrations row) and cancelled later still
   show — the list is «what was taken today».
+- **«Admin buyurtmalari hammaga ko'rinsin» — 2026-12-15** (owner: «admin
+  zakazi umumiyga ko'rishni yoqish o'chirish tugmasi»; chose «admin o'zi
+  olgani» and Sozlamalar): Sozlamalar → Bildirishnomalar, owner only (admin,
+  not a manager account) → `crm_settings/main.admin_orders_public` (missing =
+  on). celebrations rows get `admin_own` (an admin saved it and it has no
+  seller — `celebrateService`); off → the team gets no toast and no bell line
+  for them (`celebrate.hiddenFromTeam`, `lib/adminOrders.ts`; older rows: no
+  manager_id = admin's). An order the owner types for a seller stays visible.
+  UI only — celebrations stay readable by staff in the rules.
 - **Draft → real order splits too — 2026-12-02** (owner, with a lead's
   order holding 3 products under one number: «nega bitta id bo'ldi, alohida
   ajralmadi»): the wizard split one-order-per-product only for NEW orders;
