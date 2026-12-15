@@ -67,7 +67,10 @@ async function main(file) {
   let adNote = env.META_AD_ACCOUNT_ID ? "ad account from the secret" : "";
   if (!env.META_AD_ACCOUNT_ID) {
     let ads = await graph("me/adaccounts?fields=id,name,account_status,insights.date_preset(last_7d){spend}&limit=50", token);
+    const insErr = ads.error ? String(ads.error.message || "").replace(/\d{6,}/g, "#").slice(0, 80) : "";
     if (ads.error) ads = await graph("me/adaccounts?fields=id,name,account_status&limit=50", token);
+    // What it saw (ids cut to the last 4 digits; no tokens).
+    console.log(`Meta ad accounts: ${(ads.data || []).map((a) => `…${String(a.id).slice(-4)} status ${a.account_status} 7d $${spend7(a)}`).join("; ") || "none"}${insErr ? ` (spend not read: ${insErr})` : ""}`);
     const acc = pickAdAccount(ads.data);
     if (acc) {
       patch.META_AD_ACCOUNT_ID = acc.id;
