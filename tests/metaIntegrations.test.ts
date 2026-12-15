@@ -48,6 +48,12 @@ describe("one Meta key", () => {
   it("prefers an active ad account", () => {
     expect(T.pickAdAccount([{ id: "act_1", account_status: 2 }, { id: "act_2", account_status: 1 }]).id).toBe("act_2");
     expect(T.pickAdAccount([])).toBeNull();
+    // the account the money goes through this week wins
+    const old = { id: "act_old", account_status: 1, insights: { data: [{ spend: "0.5" }] } };
+    const fresh = { id: "act_new", account_status: 1, insights: { data: [{ spend: "92.2" }] } };
+    const idle = { id: "act_idle", account_status: 1 };
+    expect(T.pickAdAccount([old, idle, fresh]).id).toBe("act_new");
+    expect(T.pickAdAccount([idle, { id: "act_off", account_status: 2, insights: { data: [{ spend: "50" }] } }]).id).toBe("act_idle");
   });
   it("rewrites .env lines without touching the rest", () => {
     const env = "PORT=8081\nMETA_PAGE_ACCESS_TOKEN=x\nMETA_ADS_TOKEN=\n";

@@ -21,10 +21,16 @@ function pickPage(pages, pageId = "") {
   return (pageId && list.find((p) => String(p.id) === String(pageId))) || list.find((p) => p.instagram_business_account) || list[0];
 }
 
-// An active ad account (status 1) first.
+// The ad account the ads really run in: an active one (status 1) with the
+// most spend in the last 7 days, else any active one, else the first.
+// (2026-12-15: the owner moved the ads to a new account in a new BM — once
+// the key can see it, the next deploy switches to it by itself.)
+const spend7 = (a) => Number((((a && a.insights && a.insights.data) || [])[0] || {}).spend || 0);
 function pickAdAccount(accounts) {
   const list = (accounts || []).filter((a) => a && a.id);
-  return list.find((a) => Number(a.account_status) === 1) || list[0] || null;
+  const active = list.filter((a) => Number(a.account_status) === 1);
+  const spending = active.filter((a) => spend7(a) > 0).sort((a, b) => spend7(b) - spend7(a));
+  return spending[0] || active[0] || list[0] || null;
 }
 
 // KEY=value lines → object, and back with some keys replaced.
@@ -60,7 +66,8 @@ async function main(file) {
   if (!env.META_ADS_TOKEN) patch.META_ADS_TOKEN = token;
   let adNote = env.META_AD_ACCOUNT_ID ? "ad account from the secret" : "";
   if (!env.META_AD_ACCOUNT_ID) {
-    const ads = await graph("me/adaccounts?fields=id,name,account_status&limit=50", token);
+    let ads = await graph("me/adaccounts?fields=id,name,account_status,insights.date_preset(last_7d){spend}&limit=50", token);
+    if (ads.error) ads = await graph("me/adaccounts?fields=id,name,account_status&limit=50", token);
     const acc = pickAdAccount(ads.data);
     if (acc) {
       patch.META_AD_ACCOUNT_ID = acc.id;

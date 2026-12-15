@@ -1223,6 +1223,15 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   share the new ad account with the old BM (Assign partners, View
   performance) and assign it to vodiy-erp; then set `META_AD_ACCOUNT_ID`.
   `meta-check.yml` now lists every ad account the key sees (BM, 7-day spend).
+  **2026-12-15:** Windsor (Claude only, not the ERP) shows the new account
+  «ad account» act_29375376415460999 — ads there since 04.12 ($164.59 →
+  222 form leads to 15.12, $0.74 a lead; old account $262.64 → 170, $1.54).
+  The META_AD_ACCOUNT_ID secret is empty (deploy log: «ad account
+  «…print ad account»»), so `metaToken.pickAdAccount` now takes the active
+  account with the most spend in the last 7 days (insights.date_preset) —
+  once the key can see the new account, the next deploy switches to it.
+  Owner asked (2026-12-15) for the ads money in dollars, not so'm — plan
+  sent, waiting.
 - **Leads locked in the database — 2026-12-14** (owner: «ha boshla» to the
   plan). Stage 1 (app + server): LID numbers from `counters/leads {n}`
   (`numbering.nextLeadNumber` transaction = max(counter, scan if allowed)+1;
