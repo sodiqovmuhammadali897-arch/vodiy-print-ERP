@@ -388,7 +388,9 @@ function create(db, { domain, keysRaw, contacts, firstTask, apiFetch = fetch } =
         fallback = await staffByName(s.data().manager_name);
       } else return res.status(400).json({ error: "Lid yoki buyurtma ko'rsatilmagan" });
       const me = (await staffAll()).find((s) => s.email === who.email);
-      const line = lineOfStaff(me) || lineOfStaff(fallback);
+      // The lead's mas'ul's (the order manager's) phone first — the owner,
+      // 2026-12-16: «mas'ul kim belgilangan bo'lsa o'shandan ketsin»; else the sender's own.
+      const line = lineOfStaff(fallback) || lineOfStaff(me);
       const to = lead ? lead.phone : String(b.phone || "");
       const r = await send({ line, to, text, kind: "manual", lead, orderId, by: { email: who.email, name: who.name } });
       res.status(r.ok ? 200 : 400).json(r);
@@ -406,6 +408,14 @@ function create(db, { domain, keysRaw, contacts, firstTask, apiFetch = fetch } =
       const out = { cap: cfg.daily_cap, mine: null, phones: null, month: null };
       const myLine = lineOfStaff(me);
       if (myLine) out.mine = { line: myLine, today: Number(counts[myLine] || 0) };
+      // Which phone a lead's SMS would go from: its mas'ul's, else the caller's.
+      if (req.query.lead_id) {
+        const ls = await db.collection("leads").doc(String(req.query.lead_id)).get();
+        const owner = ls.exists && ls.data().assigned_to_email ? staff.find((x) => x.email === String(ls.data().assigned_to_email).toLowerCase()) : null;
+        const l4 = lineOfStaff(owner) || myLine;
+        const s4 = l4 ? (lineOfStaff(owner) ? owner : me) : null;
+        out.from = l4 ? { line: l4, name: s4 ? s4.full_name || s4.email : "", today: Number(counts[l4] || 0), mine: s4 === me } : null;
+      }
       if (who.role === "admin") {
         // Check each key once in 10 minutes with a harmless read.
         if (Date.now() - keyCheck.at > 10 * 60e3) {

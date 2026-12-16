@@ -18,7 +18,7 @@ export default function SmsModal({ lead, onClose, onSent }: { lead: Lead; onClos
 
   useEffect(() => subscribeOne<{ sms?: unknown }>("crm_settings", "main", (d) => setRaw(d?.sms ?? null)), []);
   useEffect(() => {
-    smsStatus().then(setStatus).catch((e: Error) => setStatusErr(e.message));
+    smsStatus(lead.id).then(setStatus).catch((e: Error) => setStatusErr(e.message));
   }, []);
   const cfg = useMemo(() => smsSettings(raw), [raw]);
   const name = firstName(lead.full_name);
@@ -35,7 +35,7 @@ export default function SmsModal({ lead, onClose, onSent }: { lead: Lead; onClos
   }, [cfg]);
 
   const p = smsParts(text);
-  const mine = status?.mine;
+  const from = status?.from;
   const send = async () => {
     setBusy(true);
     setErr("");
@@ -102,21 +102,24 @@ export default function SmsModal({ lead, onClose, onSent }: { lead: Lead; onClos
             <b className={p.parts > 1 ? "text-amber-600" : "text-emerald-600"}>{p.parts || 0} ta SMS</b>
             {p.unicode && <span className="text-amber-600"> · kirill/maxsus harf bor — har SMS 70 belgi</span>}
           </span>
-          {mine && (
+          {from && (
             <span className="text-ink-400">
-              Bugun: {mine.today} / {status?.cap}
+              Bugun: {from.today} / {status?.cap}
             </span>
           )}
         </div>
         <div className="rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-xs text-brand-900 dark:border-brand-900/50 dark:bg-brand-900/20 dark:text-brand-100">
-          {mine ? (
+          {from ? (
             <>
-              📱 <b>Sizning telefoningizdan</b> ketadi (…{mine.line}, SIM-karta orqali). Mijoz javob yozsa — shu telefonga keladi.
+              📱 <b>{from.mine ? "Sizning telefoningizdan" : `${from.name} telefonidan`}</b> ketadi (…{from.line}, SIM-karta orqali)
+              {from.mine ? "" : " — lid mas'uli"}. Mijoz javob yozsa — shu telefonga keladi.
             </>
           ) : statusErr ? (
             <>⚠ {statusErr}</>
+          ) : status ? (
+            <>⚠ Lid mas'ulining ish raqamiga Mois Zvonki kaliti qo'yilmagan — SMS ketmaydi.</>
           ) : (
-            <>📱 Lid mas'ulining ish telefonidan ketadi (SIM-karta orqali).</>
+            <>📱 Tekshirilmoqda…</>
           )}
         </div>
         {err && <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{err}</div>}

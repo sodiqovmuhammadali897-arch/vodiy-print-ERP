@@ -86,7 +86,7 @@ export function firstName(full: string | null | undefined): string {
 
 // ── the server ───────────────────────────────────────────────
 export type SmsPhone = { line: string; name: string; key: boolean; check: string; today: number };
-export type SmsStatus = { cap: number; mine: { line: string; today: number } | null; phones: SmsPhone[] | null; month: Record<string, number> | null };
+export type SmsStatus = { cap: number; mine: { line: string; today: number } | null; from?: { line: string; name: string; today: number; mine: boolean } | null; phones: SmsPhone[] | null; month: Record<string, number> | null };
 
 const call = async <T,>(path: string, body?: unknown): Promise<T> => {
   const token = await auth.currentUser?.getIdToken();
@@ -100,6 +100,6 @@ const call = async <T,>(path: string, body?: unknown): Promise<T> => {
   return json;
 };
 
-export const smsStatus = () => call<SmsStatus>("/webhooks/sms/status");
+export const smsStatus = (leadId?: string) => call<SmsStatus>(`/webhooks/sms/status${leadId ? `?lead_id=${encodeURIComponent(leadId)}` : ""}`);
 export const sendSms = (p: { lead_id?: string; order_id?: string; phone?: string; text: string }) =>
   call<{ ok: boolean; line: string; sender: string }>("/webhooks/sms/send", p);

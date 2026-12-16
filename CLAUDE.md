@@ -1301,8 +1301,10 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   - keys: secret `MOIZVONKI_SMS_KEYS`, «3377=KEY» or «3377=login@x:KEY»
     per work line (newlines become commas in deploy.yml); the login, when not
     given, is learned from call webhooks (`webhook.user_login` →
-    `crm_meta/mz_lines`). Sender = the caller's own line (staff.phone's last
-    4), else the lead's mas'ul's / the order manager's (by first name).
+    `crm_meta/mz_lines`). Sender = the lead's mas'ul's line / the order manager's
+    (by first name) — owner 2026-12-16: «mas'ul kim belgilangan bo'lsa
+    o'shandan ketsin» — else the caller's own (staff.phone's last 4); the
+    modal names that phone (`/webhooks/sms/status?lead_id=` → `from`).
   - manual: lead card «✉️ SMS» (`crm/SmsModal.tsx`: ready texts with {Ism},
     own text, GSM/Unicode part counter, «Sizning telefoningizdan …»);
     `POST /webhooks/sms/send` (leads edit + own/unclaimed lead, or admin);
