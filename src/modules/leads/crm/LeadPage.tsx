@@ -51,6 +51,7 @@ import { ImageAttachBar, ImageThumbs, useImageAttach } from "./ImageAttach";
 import { useBaseOf } from "./useBase";
 import { History } from "./BasePage";
 import CustomerPanel from "./CustomerPanel";
+import SmsModal from "./SmsModal";
 import { historyFor } from "../../../lib/crmBase";
 
 // One lead: its stage, fields (amoCRM's), timeline and tasks.
@@ -98,6 +99,7 @@ export function LeadCard({ id, crm, panel = false, onClose }: { id: string; crm?
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [lost, setLost] = useState(false);
+  const [smsOpen, setSmsOpen] = useState(false);
   const [handedTo, setHandedTo] = useState<string | null>(null);
   // «Dizayn / avans» refused — the customer's details are missing (leadReady.ts).
   const [missing, setMissing] = useState<MissingKey[] | null>(() => takeFill(id));
@@ -343,6 +345,11 @@ export function LeadCard({ id, crm, panel = false, onClose }: { id: string; crm?
             >
               <Phone className="h-4 w-4" /> Qo'ng'iroq qilish
             </a>
+          )}
+          {lead.phone && lead.status !== "lost" && (
+            <button type="button" className="btn-secondary" onClick={() => setSmsOpen(true)}>
+              ✉️ SMS
+            </button>
           )}
           {lead.status === "lost" ? (
             <button
@@ -635,6 +642,11 @@ export function LeadCard({ id, crm, panel = false, onClose }: { id: string; crm?
                   </span>
                 </div>
                 <ImageThumbs images={a.images} />
+                {a.kind === "sms" && a.sms_text && (
+                  <div className={`mt-1.5 whitespace-pre-wrap rounded-lg px-2.5 py-2 text-xs ${a.sms_ok === false ? "bg-rose-50 text-rose-800 line-through decoration-rose-300 dark:bg-rose-950/40 dark:text-rose-200" : "bg-ink-50 text-ink-700"}`}>
+                    {a.sms_text}
+                  </div>
+                )}
                 {a.kind === "call" && a.call_recording_url && (
                   <audio
                     controls
@@ -776,6 +788,7 @@ export function LeadCard({ id, crm, panel = false, onClose }: { id: string; crm?
           </div>
         </section>
       </div>
+      {smsOpen && <SmsModal lead={lead} onClose={() => setSmsOpen(false)} onSent={(m) => setMsg(m)} />}
       {lost && (
         <LostModal
           lead={lead}

@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import * as App from "../src/lib/sms";
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const T = require("../meta-webhook/smsText.js");
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const S = require("../meta-webhook/sms.js");
+
+// A tiny in-memory Firestore for sms.js.
+function fakeDb(seed: Record<string, Record<string, Record<string, unknown>>> = {}) {
+  const data: Record<string, Map<string, Record<string, unknown>>> = {};
+  const col = (n: string) => (data[n] ||= new Map(Object.entries(seed[n] || {})));
+  let auto = 0;
+  const merge = (a: Record<string, unknown>, b: Record<string, unknown>): Record<string, unknown> => {
+    const out = { ...a };
+    for (const [k, v] of Object.entries(b)) out[k] = v && typeof v === "object" && !Array.isArray(v) && out[k] && typeof out[k] === "object" ? merge(out[k] as Record<string, unknown>, v as Record<string, unknown>) : v;
+    return out;
+  };
+  const docRef = (n: string, id: string) => ({
+    id,
+    get: async () => ({ exists: col(n).has(id), id, data: () => col(n).get(id) }),
+    set: async (v: Record<string, unknown>, o?: { merge?: boolean }) => void col(n).set(id, o?.merge ? merge(col(n).get(id) || {}, v) : v),
+    update: async (v: Record<string, unknown>) => void col(n).set(id, merge(col(n).get(id) || {}, v)),
+  });
+  const query = (n: string, f: [string, unknown][] = []) => ({
+    where: (k: string, _op: string, v: unknown) => query(n, [...f, [k, v]]),
+    limit: () => query(n, f),
+    get: async () => {
+      const docs = [...col(n).entries()].filter(([, d]) => f.every(([k, v]) => d[k] === v)).map(([id, d]) => ({ id, data: () => d, ref: docRef(n, id) }));
+      return { empty: !docs.length, docs };
+    },
+  });
+  const db = {
+    data,
+    collection: (n: string) => ({ doc: (id: string) => docRef(n, id), add: async (v: Record<string, unknown>) => { const id = `a${++auto}`; col(n).set(id, v); return { id }; }, where: query(n).where, get: query(n).get }),
+    runTransaction: async (fn: (tx: unknown) => Promise<unknown>) => fn({ get: (r: { get: () => Promise<unknown> }) => r.get(), set: (r: { set: (v: unknown, o: unknown) => Promise<void> }, v: unknown, o: unknown) => r.set(v, o) }),
+  };
+  return db;
+}
+
+describe("SMS texts", () => {
+  it("fills the name, or drops it with its comma", () => {
+    expect(T.fillSms("Assalomu alaykum, {Ism}! Salom", { name: "Dilshod" })).toBe("Assalomu alaykum, Dilshod! Salom");
+    expect(T.fillSms("Assalomu alaykum, {Ism}! Salom", {})).toBe("Assalomu alaykum! Salom");
+    expect(T.fillSms("{Buyurtma} tayyor, {Qoldiq} so'm", { order: "VP-12", rest: T.groupSum(1250000) })).toBe("VP-12 tayyor, 1 250 000 so'm");
+  });
+  it("keeps Uzbek letters as plain ' so a part is 160 characters", () => {
+    expect(T.fillSms("O‘zbek g‘isht")).toBe("O'zbek g'isht");
+    expect(T.smsParts("a".repeat(160))).toMatchObject({ parts: 1, unicode: false });
+    expect(T.smsParts("a".repeat(161)).parts).toBe(2);
+    expect(T.smsParts("Привет").unicode).toBe(true);
+    expect(T.smsParts("п".repeat(71)).parts).toBe(2);
+  });
+  it("app and server agree", () => {
+    for (const s of ["Assalomu alaykum, {Ism}!", "{Ism}, salom", "Qoldi {Qoldiq} so'm"]) {
+      expect(App.fillSms(s, { name: "Ali", rest: "5 000" })).toBe(T.fillSms(s, { name: "Ali", rest: "5 000" }));
+    }
+    expect(App.smsSettings(null)).toEqual(T.smsSettings(null));
+    expect(App.firstName("Noma'lum (qo'ng'iroq)")).toBe("");
+    expect(T.firstName("Dilshod Karimov")).toBe("Dilshod");
+    expect(App.smsParts("ab€").chars).toBe(T.smsParts("ab€").chars);
+  });
+  it("every automatic SMS starts off", () => {
+    const s = T.smsSettings({ auto: { ready: { on: true } } });
+    expect(s.auto.noanswer.on).toBe(false);
+    expect(s.auto.ready.on).toBe(true);
+    expect(s.auto.ready.text).toContain("{Buyurtma}");
+    expect(s.daily_cap).toBe(50);
+  });
+  it("reads the keys secret", () => {
+    const k = S.parseKeys("3377=abc123\n+998901238855=boss@x.uz:def456, bad");
+    expect(k.get("3377")).toEqual({ login: "", key: "abc123" });
+    expect(k.get("8855")).toEqual({ login: "boss@x.uz", key: "def456" });
+    expect(k.size).toBe(2);
+  });
+});
+
+describe("sms.js", () => {
+  const staff = {
+    "nur@x.uz": { full_name: "Nuriddin", phone: "+998 90 123 33 77", position: "sales" },
+    "diy@x.uz": { full_name: "Muhammaddiyor", phone: "998901238855", position: "sales" },
+  };
+  const mk = (seed = {}, opts: Record<string, unknown> = {}) => {
+    const db = fakeDb({ staff, ...seed });
+    const calls: Array<Record<string, unknown>> = [];
+    const apiFetch = async (_url: string, init: { body: string }) => {
+      calls.push(JSON.parse(init.body));
+      return { ok: true, text: async () => "{}" };
+    };
+    const sms = S.create(db, { domain: "vp.moizvonki.ru", keysRaw: "3377=nur@x.uz:K1", apiFetch, ...opts });
+    return { db, sms, calls };
+  };
+  const at = Date.parse("2026-12-16T06:00:00Z"); // 11:00 Tashkent, Wednesday
+
+  it("sends from the line with its login, logs it and puts it on the lead", async () => {
+    const { db, sms, calls } = mk();
+    const r = await sms.send({ line: "3377", to: "90 111 22 33", text: "Salom", lead: { id: "L1" }, now: at });
+    expect(r.ok).toBe(true);
+    expect(calls[0]).toMatchObject({ user_name: "nur@x.uz", api_key: "K1", action: "calls.send_sms", to: "+998901112233", text: "Salom" });
+    const log = [...db.data.sms_log.values()][0];
+    expect(log).toMatchObject({ line: "3377", sender: "Nuriddin", ok: true, kind: "manual" });
+    const act = [...db.data.lead_activities.values()][0];
+    expect(act).toMatchObject({ lead_id: "L1", kind: "sms", sms_ok: true });
+    expect(String(act.text)).toContain("Nuriddin telefonidan (…3377)");
+  });
+  it("stops at the daily cap", async () => {
+    const { sms } = mk({ crm_settings: { main: { sms: { daily_cap: 1 } } } });
+    expect((await sms.send({ line: "3377", to: "901112233", text: "a", now: at })).ok).toBe(true);
+    const r = await sms.send({ line: "3377", to: "901112233", text: "b", now: at });
+    expect(r.ok).toBe(false);
+    expect(r.error).toContain("kunlik chek");
+  });
+  it("says why when a phone has no key", async () => {
+    const { sms } = mk();
+    expect((await sms.send({ line: "", to: "901112233", text: "a", now: at })).error).toContain("kaliti qo'yilmagan");
+    expect(sms.lineOfStaff(staff["diy@x.uz"])).toBe("");
+    expect(sms.lineOfStaff(staff["nur@x.uz"])).toBe("3377");
+  });
+  it("«Javob bermasa»: only when on, once a day, not to staff", async () => {
+    const lead = { id: "L9", phone: "901112233", full_name: "Dilshod Karimov" };
+    const off = mk();
+    expect(await off.sms.autoNoAnswer({ lead, srcNumber: "998901233377", now: at })).toBe("off");
+    const { sms, calls } = mk({ crm_settings: { main: { sms: { auto: { noanswer: { on: true } } } } } });
+    expect(await sms.autoNoAnswer({ lead, srcNumber: "998901233377", now: at })).toBe("sent");
+    expect(String(calls[0].text)).toContain("Vodiy Print'dan qo'ng'iroq qildik");
+    expect(await sms.autoNoAnswer({ lead, srcNumber: "998901233377", now: at + 3600e3 })).toBe("done-today");
+    expect(await sms.autoNoAnswer({ lead: { id: "L8", phone: staff["diy@x.uz"].phone }, srcNumber: "998901233377", now: at })).toBe("own");
+    expect(await sms.autoNoAnswer({ lead: { id: "L7", phone: "901112244" }, srcNumber: "998901238855", now: at })).toBe("no-key");
+  });
+  it("learns a line's login from the call webhook", async () => {
+    const { db, sms } = mk({}, { keysRaw: "8855=K2" });
+    await sms.learn({ user_login: "Diy@X.uz" }, { src_number: "998901238855" });
+    expect((db.data.crm_meta.get("mz_lines") as { lines: Record<string, { login: string }> }).lines["8855"].login).toBe("diy@x.uz");
+  });
+});

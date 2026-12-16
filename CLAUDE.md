@@ -1280,6 +1280,37 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   CAC in $. Limits are typed in $ (`ads_settings.daily_limit_usd /
   monthly_limit_usd`, the so'm fields saved = $ × rate for older code;
   until saved they show so'm ÷ rate).
+- **SMS through Mois Zvonki — built 2026-12-16** (owner: «SMS xizmatini
+  ulashimiz kerak» → all four uses, «Mois Zvonki orqali»; mockup approved
+  «Boshla»). An SMS goes from a manager's OWN phone (SIM) via the Mois
+  Zvonki app: REST `calls.send_sms {to, text}` signed with THAT user's
+  login + API key. `meta-webhook/sms.js` (+ `smsText.js` = `src/lib/sms.ts`):
+  - keys: secret `MOIZVONKI_SMS_KEYS`, «3377=KEY» or «3377=login@x:KEY»
+    per work line (newlines become commas in deploy.yml); the login, when not
+    given, is learned from call webhooks (`webhook.user_login` →
+    `crm_meta/mz_lines`). Sender = the caller's own line (staff.phone's last
+    4), else the lead's mas'ul's / the order manager's (by first name).
+  - manual: lead card «✉️ SMS» (`crm/SmsModal.tsx`: ready texts with {Ism},
+    own text, GSM/Unicode part counter, «Sizning telefoningizdan …»);
+    `POST /webhooks/sms/send` (leads edit + own/unclaimed lead, or admin);
+    timeline entry kind "sms" with `sms_text`/`sms_ok`.
+  - automatic, each OFF until switched on in Sotuv bo'limi → Sozlamalar →
+    «✉️ SMS» (`crm/SmsSettings.tsx`, `crm_settings/main.sms`), only
+    09:00–19:00 work days: noanswer (outgoing call to an open lead not
+    answered → from the calling line, once a day per lead, hooked in
+    handleCallFinish); ready (order_status_history → «ready» after the
+    switch was turned on, `crm_meta/sms.ready_since`; once per order); debt
+    (delivered, unpaid, 3+ days, weekly, max 3, from 11:00). Every 5 min.
+  - daily cap per phone (default 50, transaction in `sms_days/{day}`);
+    contacts and staff numbers get no automatic SMS; `sms_log` (every SMS,
+    ok/error), `sms_months/{month}` counts, `sms_state/{lead_|ord_}` marks —
+    all admin-only by the catch-all rule. `GET /webhooks/sms/status`: the
+    caller's line + today's count; admins every phone with a key check
+    (`calls.get_sms_templates`, cached 10 min) and the month's counts.
+  - Needs from the owner: each manager's Mois Zvonki API key (their
+    cabinet → Настройки → Интеграция) in `MOIZVONKI_SMS_KEYS`; until then
+    sending says «kalit qo'yilmagan». Delivery isn't confirmed (no SMS
+    webhook yet) — «yuborildi» = Mois Zvonki accepted it.
 - **Leads locked in the database — 2026-12-14** (owner: «ha boshla» to the
   plan). Stage 1 (app + server): LID numbers from `counters/leads {n}`
   (`numbering.nextLeadNumber` transaction = max(counter, scan if allowed)+1;

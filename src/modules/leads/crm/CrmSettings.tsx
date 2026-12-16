@@ -6,6 +6,7 @@ import { CONTACT_TYPES, DEFAULT_CONTACT_TYPES } from "../../../lib/contacts";
 import { cleanCallLines, currentCallLines, DEFAULT_CALL_LINES, DEFAULT_SECTIONS, newKey, sectionLabel, type SectionKey, type StageSetting, type TypeSetting } from "../../../lib/crmSettings";
 import type { CrmData } from "./useCrm";
 import { useContacts } from "./useContacts";
+import SmsSettings from "./SmsSettings";
 
 // Sotuv bo'limi → Sozlamalar (admins; 2026-11-26): the stages — order,
 // names, colours, new ones; the menu's section names; the task types; the
@@ -223,6 +224,7 @@ export default function CrmSettings({ crm }: { crm: CrmData }) {
         {!lines.length && <p className="mt-2 text-xs text-amber-600 dark:text-amber-300">Ro'yxat bo'sh — hamma liniyalar ERP'ga tushadi.</p>}
         <p className="mt-2 text-xs text-ink-500">O'zgarish «Saqlash»dan keyin 2 daqiqa ichida ishlaydi. Oldin tushgan qo'ng'iroqlar tarix sifatida qoladi.</p>
       </Card>
+      <SmsSettings />
     </div>
   );
 }

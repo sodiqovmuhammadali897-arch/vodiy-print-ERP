@@ -901,7 +901,10 @@ export type LeadActivity = {
   created_at: string;
   // Present only on entries auto-logged by the Mois Zvonki call webhook —
   // lets the timeline render an inline audio player instead of plain text.
-  kind?: "note" | "call";
+  kind?: "note" | "call" | "sms";
+  // An SMS sent through Mois Zvonki (meta-webhook/sms.js).
+  sms_text?: string;
+  sms_ok?: boolean;
   call_direction?: "in" | "out";
   call_answered?: boolean;
   call_duration_seconds?: number;

@@ -127,6 +127,9 @@ const leadTasks = process.env.TELEGRAM_BOT_TOKEN ? require("./leadTaskBot").crea
 const taskLate = require("./taskLate").create(db, { telegram: process.env.TELEGRAM_BOT_TOKEN ? require("./telegram").telegram : null });
 // A new lead's first task counted fairly + «qabul qilinmadi» to the admins (firstTask.js).
 const firstTask = require("./firstTask");
+// SMS from the managers' own phones through Mois Zvonki (sms.js).
+const sms = require("./sms").create(db, { domain: MOIZVONKI_DOMAIN, keysRaw: process.env.MOIZVONKI_SMS_KEYS || "", contacts: crmContacts, firstTask });
+sms.register(app);
 const unclaimed = firstTask.create(db, { telegram: process.env.TELEGRAM_BOT_TOKEN ? require("./telegram").telegram : null });
 const assistant = require("./assistant").register(app, db, hr, groups, marketing, chief, tasks, targetolog, content, recall, debts, amocrm, claims, leadTasks);
 const { ERP_LEADS_ON, slugify, findByPhone: findByPhoneIn, createLead, startLead, healLeadCounter } = require("./leads");
@@ -527,6 +530,12 @@ const handleCallFinish = async (event) => {
       }
     }
 
+    // An outgoing call nobody answered: the «Javob bermasa» SMS, when on (sms.js).
+    if (CALL_LEADS_ON && !isIncoming && !answered) {
+      const r = await sms.autoNoAnswer({ lead, srcNumber: event?.src_number }).catch((err) => `error: ${err.message}`);
+      if (r === "sent" || String(r).startsWith("failed") || String(r).startsWith("error")) console.log(`SMS noanswer: ${String(r).slice(0, 80)}`);
+    }
+
     // A missed incoming call: a call-back task in 30 minutes.
     if (CALL_LEADS_ON && isIncoming && !answered) {
       const tasksSnap = await db.collection("lead_tasks").where("lead_id", "==", lead.id).get();
@@ -569,6 +578,8 @@ app.post("/webhooks/moizvonki-calls", async (req, res) => {
     const action = req.body && req.body.webhook && req.body.webhook.action;
     const event = req.body && req.body.event;
     if (action === "call.finish" && event) {
+      // The line's Mois Zvonki login, for sending SMS from it (sms.js).
+      await sms.learn(req.body.webhook, event).catch(() => undefined);
       await handleCallFinish(event);
     }
   } catch (err) {
@@ -623,6 +634,7 @@ app.listen(PORT, () => {
   setInterval(heal, 10 * 60e3);
   erpTasks.start();
   erpDaily.start();
+  sms.start();
   salesRank.start();
   crmBase.start();
   salesKpi.start();
