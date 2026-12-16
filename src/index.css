@@ -364,3 +364,8 @@ html.no-motion .vp-confetti { display: none; }
 html.no-motion .bell-open, html.no-motion .bell-closing, html.no-motion .bell-item,
 html.no-motion .bell-ring, html.no-motion .badge-bump { animation: none; }
 html.no-motion .toast-fly { transition: none; }
+
+/* App Check (lib/appCheck.ts): the reCAPTCHA corner badge would cover the
+   tab bar and buttons; Google allows hiding it when the sign-in page says
+   the site uses reCAPTCHA (Login.tsx). */
+.grecaptcha-badge { visibility: hidden; }

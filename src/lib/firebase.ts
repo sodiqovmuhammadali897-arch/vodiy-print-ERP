@@ -10,6 +10,8 @@ import {
 } from "firebase/firestore";
 import { getAuth, type Auth } from "firebase/auth";
 import { getFunctions, type Functions } from "firebase/functions";
+import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
+import { appCheckKey } from "./appCheck";
 
 type EnvKey =
   | "VITE_FIREBASE_API_KEY"
@@ -52,6 +54,16 @@ if (isFirebaseConfigured) {
     messagingSenderId: readEnv("VITE_FIREBASE_MESSAGING_SENDER_ID")!,
     appId: readEnv("VITE_FIREBASE_APP_ID")!,
   });
+  // App Check before any Firestore/Auth call, so every request carries
+  // the proof that it comes from our own site (lib/appCheck.ts).
+  const checkKey = appCheckKey(import.meta.env.VITE_RECAPTCHA_SITE_KEY as string | undefined, location.hostname);
+  if (checkKey) {
+    try {
+      initializeAppCheck(appInstance, { provider: new ReCaptchaV3Provider(checkKey), isTokenAutoRefreshEnabled: true });
+    } catch (err) {
+      console.warn("App Check could not start", err);
+    }
+  }
   // Data is also kept on the device (IndexedDB): pages show the last
   // known rows at once and only changes come over the network — what makes
   // the phone app quick. Falls back to memory only where storage is off.

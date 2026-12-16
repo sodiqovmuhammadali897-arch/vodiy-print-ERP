@@ -113,6 +113,11 @@ export default function Login() {
             {submitting ? "Kirilmoqda..." : "Kirish"}
           </button>
         </form>
+        <p className="mt-4 text-center text-[11px] leading-snug text-ink-400">
+          Sayt reCAPTCHA bilan himoyalangan: Google{" "}
+          <a className="underline" href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">maxfiylik siyosati</a> va{" "}
+          <a className="underline" href="https://policies.google.com/terms" target="_blank" rel="noreferrer">shartlari</a> amal qiladi.
+        </p>
 
         <p className="mt-6 text-center text-xs text-ink-500">
           Kirish ma'lumotlari yo'q bo'lsa administrator bilan bog'laning.

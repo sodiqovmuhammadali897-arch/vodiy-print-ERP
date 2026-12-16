@@ -1232,6 +1232,19 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   (lesson_progress, push_subs/prefs/tests, push_meta/public, activity_daily)
   now need `isStaff()`, not just a signed-in account
   (`tests-rules/staffonly.rules.test.mjs`, 13 cases, emulator).
+  Same day: an outsider sent the owner a video «kirib oldim» — the ERP
+  menu with an empty Bosh sahifa. staff-check: 7 accounts, all staff, none
+  new, no sign-in that day; the video's main card is not in our code and
+  the menu (Marja/KPI/AI Ofis but no Sotuv bo'limi) fits no real account →
+  an edited copy of the public page; Firestore gave it nothing. Server
+  routes all check a token/secret. **App Check (owner «App Check qo'y»):**
+  `src/lib/appCheck.ts` + `firebase.ts` start reCAPTCHA v3 App Check when
+  a site key is set (Variable `VITE_RECAPTCHA_SITE_KEY`, else the constant
+  `RECAPTCHA_SITE_KEY`; off on localhost); the corner badge is hidden and
+  Login says «reCAPTCHA bilan himoyalangan». Off until the owner makes the
+  key (google.com/recaptcha, v3, printvodiy.uz) and registers the web app
+  in Firebase → App Check with the secret. Enforce Firestore/Auth only after
+  a day of «verified» requests (yesterday's app has no App Check).
   **2026-12-15:** Windsor (Claude only, not the ERP) shows the new account
   «ad account» act_29375376415460999 — ads there since 04.12 ($164.59 →
   222 form leads to 15.12, $0.74 a lead; old account $262.64 → 170, $1.54).
