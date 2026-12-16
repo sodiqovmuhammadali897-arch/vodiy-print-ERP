@@ -41,4 +41,4 @@ jobs:
             JS
             cd /opt/meta-webhook && node /tmp/vp-sms.js; rm -f /tmp/vp-sms.js
             echo "== server log (SMS lines, masked)"
-            journalctl -u meta-webhook --since "-6 hours" --no-pager 2>/dev/null | grep -i "sms" | sed -E 's/\+?[0-9]{7,}/***/g; s/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/***@***/g' | tail -30
+            echo "${{ secrets.SERVER_SUDO_PASSWORD }}" | sudo -S journalctl -u meta-webhook --since "-6 hours" --no-pager 2>/dev/null | grep -i "sms" | sed -E 's/\+?[0-9]{7,}/***/g; s/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/***@***/g' | tail -30
