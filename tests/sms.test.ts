@@ -21,11 +21,11 @@ function fakeDb(seed: Record<string, Record<string, Record<string, unknown>>> = 
     set: async (v: Record<string, unknown>, o?: { merge?: boolean }) => void col(n).set(id, o?.merge ? merge(col(n).get(id) || {}, v) : v),
     update: async (v: Record<string, unknown>) => void col(n).set(id, merge(col(n).get(id) || {}, v)),
   });
-  const query = (n: string, f: [string, unknown][] = []) => ({
-    where: (k: string, _op: string, v: unknown) => query(n, [...f, [k, v]]),
+  const query = (n: string, f: [string, string, unknown][] = []) => ({
+    where: (k: string, op: string, v: unknown) => query(n, [...f, [k, op, v]]),
     limit: () => query(n, f),
     get: async () => {
-      const docs = [...col(n).entries()].filter(([, d]) => f.every(([k, v]) => d[k] === v)).map(([id, d]) => ({ id, data: () => d, ref: docRef(n, id) }));
+      const docs = [...col(n).entries()].filter(([, d]) => f.every(([k, op, v]) => (op === ">=" ? String(d[k]) >= String(v) : d[k] === v))).map(([id, d]) => ({ id, data: () => d, ref: docRef(n, id) }));
       return { empty: !docs.length, docs };
     },
   });
@@ -125,6 +125,29 @@ describe("sms.js", () => {
     expect(await sms.autoNoAnswer({ lead, srcNumber: "998901233377", now: at + 3600e3 })).toBe("done-today");
     expect(await sms.autoNoAnswer({ lead: { id: "L8", phone: staff["diy@x.uz"].phone }, srcNumber: "998901233377", now: at })).toBe("own");
     expect(await sms.autoNoAnswer({ lead: { id: "L7", phone: "901112244" }, srcNumber: "998901238855", now: at })).toBe("no-key");
+  });
+  it("the phone's «sms.message» confirms ours, logs a hand-sent one and a reply", async () => {
+    const { db, sms } = mk({ leads: { L1: { phone: "+998 90 111 22 33", status: "accepted", created_at: "2026-12-10" } } });
+    const r = await sms.send({ line: "3377", to: "901112233", text: "Salom do'stim", lead: { id: "L1" }, now: at });
+    expect(r.ok).toBe(true);
+    const ev = (dir: number, text: string, src = "998901233377") => ({ direction: dir, client_number: "998901112233", text, src_number: src, event_created: Math.floor((at + 60e3) / 1000) });
+    expect(await sms.onPhoneSms({}, ev(1, "Salom do'stim"), {}, at + 60e3)).toBe("confirmed");
+    const acts = [...db.data.lead_activities.values()];
+    expect(acts[0]).toMatchObject({ sms_phone: "sent" });
+    expect(await sms.onPhoneSms({}, ev(1, "Boshqa matn"), {}, at + 120e3)).toBe("phone-sent");
+    expect(await sms.onPhoneSms({}, ev(0, "Rahmat, ertaga kelaman"), {}, at + 180e3)).toBe("reply");
+    const last = [...db.data.lead_activities.values()].pop() as Record<string, unknown>;
+    expect(last).toMatchObject({ lead_id: "L1", sms_dir: "in", sms_text: "Rahmat, ertaga kelaman" });
+    expect(await sms.onPhoneSms({}, ev(0, "x", "998908351302"), { allowed: async (n: string) => !String(n).endsWith("1302") }, at)).toBe("not-erp-line");
+  });
+  it("flags an SMS no phone reported within 15 minutes — once phones do report", async () => {
+    const { db, sms } = mk();
+    await sms.send({ line: "3377", to: "901112233", text: "a", lead: { id: "L1" }, now: at });
+    await sms.flagLate(at + 20 * 60e3);
+    expect([...db.data.lead_activities.values()][0].sms_phone).toBeUndefined(); // no hook seen yet
+    await db.collection("crm_meta").doc("sms").set({ hook_seen_at: new Date(at).toISOString() }, { merge: true });
+    await sms.flagLate(at + 20 * 60e3);
+    expect([...db.data.lead_activities.values()][0].sms_phone).toBe("late");
   });
   it("learns a line's login from the call webhook", async () => {
     const { db, sms } = mk({}, { keysRaw: "8855=K2" });

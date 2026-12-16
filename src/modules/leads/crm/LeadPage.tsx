@@ -643,8 +643,17 @@ export function LeadCard({ id, crm, panel = false, onClose }: { id: string; crm?
                 </div>
                 <ImageThumbs images={a.images} />
                 {a.kind === "sms" && a.sms_text && (
-                  <div className={`mt-1.5 whitespace-pre-wrap rounded-lg px-2.5 py-2 text-xs ${a.sms_ok === false ? "bg-rose-50 text-rose-800 line-through decoration-rose-300 dark:bg-rose-950/40 dark:text-rose-200" : "bg-ink-50 text-ink-700"}`}>
+                  <div className={`mt-1.5 whitespace-pre-wrap rounded-lg px-2.5 py-2 text-xs ${a.sms_ok === false ? "bg-rose-50 text-rose-800 line-through decoration-rose-300 dark:bg-rose-950/40 dark:text-rose-200" : a.sms_dir === "in" ? "bg-brand-50 text-brand-900 dark:bg-brand-900/30 dark:text-brand-100" : "bg-ink-50 text-ink-700"}`}>
                     {a.sms_text}
+                  </div>
+                )}
+                {a.kind === "sms" && a.sms_ok !== false && a.sms_dir !== "in" && (
+                  <div className={`mt-1 text-[11px] ${a.sms_phone === "sent" ? "text-emerald-600" : a.sms_phone === "late" ? "text-amber-600" : "text-ink-400"}`}>
+                    {a.sms_phone === "sent"
+                      ? "✓ Telefon yubordi"
+                      : a.sms_phone === "late"
+                        ? "⚠ Telefondan ketmadi — telefonda Mois Zvonki ochiqmi, internet bormi?"
+                        : "⏳ Mois Zvonki qabul qildi, telefon tasdig'i kutilmoqda"}
                   </div>
                 )}
                 {a.kind === "call" && a.call_recording_url && (

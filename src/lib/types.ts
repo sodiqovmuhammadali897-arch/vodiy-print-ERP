@@ -905,6 +905,9 @@ export type LeadActivity = {
   // An SMS sent through Mois Zvonki (meta-webhook/sms.js).
   sms_text?: string;
   sms_ok?: boolean;
+  // What the phone reported (Mois Zvonki «sms.message»): sent, or nothing 15 min on.
+  sms_phone?: "sent" | "late";
+  sms_dir?: "in" | "out";
   call_direction?: "in" | "out";
   call_answered?: boolean;
   call_duration_seconds?: number;

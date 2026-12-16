@@ -30,9 +30,10 @@ jobs:
             (async () => {
               const rows = (await db.collection("sms_log").orderBy("at", "desc").limit(30).get()).docs.map((d) => d.data());
               console.log(`== last ${rows.length} SMS (Tashkent time)`);
-              for (const r of rows) console.log(`${t(r.at)} · …${r.line} ${r.sender || ""} · ${r.kind} · to ***${String(r.to || "").slice(-2)} · ${r.parts || 1} part · ${r.ok ? "SENT (Mois Zvonki accepted)" : "FAILED: " + cut(r.error)} · by ${r.by_name || ""}`);
+              for (const r of rows) console.log(`${t(r.at)} · …${r.line} ${r.sender || ""} · ${r.kind} · to ***${String(r.to || "").slice(-2)} · ${r.parts || 1} part · ${r.ok ? "SENT (Mois Zvonki accepted)" + (r.phone_at ? " · PHONE SENT " + t(r.phone_at) : r.late_flagged ? " · PHONE DID NOT SEND (15 min+)" : " · no phone report") : "FAILED: " + cut(r.error)} · by ${r.by_name || ""}`);
               const day = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
               console.log(`== today ${day}: ${JSON.stringify(((await db.collection("sms_days").doc(day).get()).data() || {}).lines || {})}`);
+              console.log(`== phone reports (sms.message) last seen: ${t(((await db.collection("crm_meta").doc("sms").get()).data() || {}).hook_seen_at)}`);
               const ml = ((await db.collection("crm_meta").doc("mz_lines").get()).data() || {}).lines || {};
               console.log(`== learned logins: ${Object.keys(ml).map((k) => "…" + k).join(", ") || "none"}`);
               process.exit(0);

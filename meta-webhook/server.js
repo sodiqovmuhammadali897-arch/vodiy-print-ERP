@@ -577,6 +577,11 @@ app.post("/webhooks/moizvonki-calls", async (req, res) => {
   try {
     const action = req.body && req.body.webhook && req.body.webhook.action;
     const event = req.body && req.body.event;
+    // An SMS the phone sent or got (sms.js): confirms ours, logs replies.
+    if (action === "sms.message" && event) {
+      const r = await sms.onPhoneSms(req.body.webhook, event, { allowed: (n) => callLines.allowed(n) });
+      console.log(`SMS event: ${r}`);
+    }
     if (action === "call.finish" && event) {
       // The line's Mois Zvonki login, for sending SMS from it (sms.js).
       await sms.learn(req.body.webhook, event).catch(() => undefined);
@@ -634,7 +639,7 @@ app.listen(PORT, () => {
   setInterval(heal, 10 * 60e3);
   erpTasks.start();
   erpDaily.start();
-  sms.start();
+  sms.start(MOIZVONKI_WEBHOOK_TOKEN ? `${MOIZVONKI_CALLBACK_BASE}/webhooks/moizvonki-calls?token=${MOIZVONKI_WEBHOOK_TOKEN}` : "");
   salesRank.start();
   crmBase.start();
   salesKpi.start();

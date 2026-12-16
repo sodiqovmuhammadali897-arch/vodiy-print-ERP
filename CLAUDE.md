@@ -1309,8 +1309,25 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
     (`calls.get_sms_templates`, cached 10 min) and the month's counts.
   - Needs from the owner: each manager's Mois Zvonki API key (their
     cabinet → Настройки → Интеграция) in `MOIZVONKI_SMS_KEYS`; until then
-    sending says «kalit qo'yilmagan». Delivery isn't confirmed (no SMS
-    webhook yet) — «yuborildi» = Mois Zvonki accepted it.
+    sending says «kalit qo'yilmagan». Keys put 2026-12-16 (one account,
+    one admin key, logins per line — Menejer …3377 and Administrator
+    …8855 both «OK» in mz-check); released to everyone the same day
+    (promote.yml). First test: 5 SMS, all accepted by Mois Zvonki from
+    Nuriddin's phone (the owner has no line → the lead's mas'ul's), the
+    first arrived, 4 identical ones to one number in 4 min did not —
+    phone/operator side. `sms-check.yml` (read only) prints the last 30.
+  - **Phone confirmation (owner «Ha, qo'sh»):** on start sms.js subscribes
+    Mois Zvonki's `sms.message` webhook (with a key that works as admin;
+    call hooks untouched) to the same /webhooks/moizvonki-calls URL;
+    `onPhoneSms`: an outgoing SMS from an ERP line → our sms_log row to
+    that number (same text, 2 days) gets `phone_at` and its timeline entry
+    `sms_phone: "sent"` («✓ Telefon yubordi»); else a hand-sent SMS goes
+    on the lead's timeline; an incoming one → «💬 Mijoz SMS yozdi» on the
+    phone's lead (open first); lines not in call_lines and contacts are
+    skipped. `flagLate` (in the 5-min tick): accepted 15+ min ago and no
+    phone report → `sms_phone: "late"` («⚠ Telefondan ketmadi») — only
+    while reports arrive (`crm_meta/sms.hook_seen_at` within 7 days). The
+    phone app must have SMS recording («запись SMS») switched on.
 - **Leads locked in the database — 2026-12-14** (owner: «ha boshla» to the
   plan). Stage 1 (app + server): LID numbers from `counters/leads {n}`
   (`numbering.nextLeadNumber` transaction = max(counter, scan if allowed)+1;

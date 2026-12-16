@@ -155,12 +155,9 @@ function create(db, { domain, keysRaw, contacts, firstTask, apiFetch = fetch } =
     const at = new Date(now).toISOString();
     const sender = await staffOfLine(line);
     const senderName = sender ? sender.full_name || sender.email : `…${line}`;
-    await db.collection("sms_log").add({ at, day, line, sender: senderName, to: phone, text: body, parts: T.smsParts(body).parts, kind, ok: !error, error: error || null, lead_id: lead ? lead.id : null, order_id: orderId || null, by_email: by.email, by_name: by.name });
-    if (!error) {
-      await db.collection("sms_months").doc(day.slice(0, 7)).set({ [kind]: inc(1), total: inc(1) }, { merge: true }).catch(() => undefined);
-    }
+    let activityId = null;
     if (lead) {
-      await db.collection("lead_activities").add({
+      const ref = await db.collection("lead_activities").add({
         lead_id: lead.id,
         text: error ? `✉️ SMS ketmadi — ${error}` : `✉️ SMS yuborildi — ${senderName} telefonidan (…${line})`,
         kind: "sms",
@@ -171,6 +168,11 @@ function create(db, { domain, keysRaw, contacts, firstTask, apiFetch = fetch } =
         actor_name: by.name,
         created_at: at,
       });
+      activityId = ref.id;
+    }
+    await db.collection("sms_log").add({ at, day, line, sender: senderName, to: phone, text: body, parts: T.smsParts(body).parts, kind, ok: !error, error: error || null, lead_id: lead ? lead.id : null, order_id: orderId || null, activity_id: activityId, by_email: by.email, by_name: by.name });
+    if (!error) {
+      await db.collection("sms_months").doc(day.slice(0, 7)).set({ [kind]: inc(1), total: inc(1) }, { merge: true }).catch(() => undefined);
     }
     return error ? { ok: false, error } : { ok: true, line, sender: senderName };
   };
@@ -252,6 +254,86 @@ function create(db, { domain, keysRaw, contacts, firstTask, apiFetch = fetch } =
     }
   };
 
+  // ── what the phone did (Mois Zvonki «sms.message» webhook) ─────────
+  // The phone app reports every SMS it sent or got (when «запись SMS» is on
+  // in the app on that phone). Sent by us → the timeline says «telefon
+  // yubordi»; a reply from a customer → «💬 Mijoz SMS yozdi» on their lead.
+  const same = (a, b) => T.plain(a).replace(/\s+/g, " ").trim().toLowerCase() === T.plain(b).replace(/\s+/g, " ").trim().toLowerCase();
+  const leadOfPhone = async (phone) => {
+    const k = last9(phone);
+    if (k.length !== 9) return null;
+    const rows = (await db.collection("leads").get()).docs.map((d) => ({ id: d.id, ...d.data() })).filter((l) => last9(l.phone) === k);
+    const open = (l) => l.status !== "lost" && !l.converted_order_id;
+    rows.sort((a, b) => Number(open(b)) - Number(open(a)) || String(b.created_at || "").localeCompare(String(a.created_at || "")));
+    return rows[0] || null;
+  };
+  const onPhoneSms = async (meta, event, { allowed } = {}, now = Date.now()) => {
+    const l4 = last4(event && event.src_number);
+    if (allowed && !(await allowed(event && event.src_number))) return "not-erp-line";
+    await db.collection("crm_meta").doc("sms").set({ hook_seen_at: new Date(now).toISOString() }, { merge: true });
+    const to = T.smsPhone(event && event.client_number);
+    const text = String((event && event.text) || "");
+    const at = event && event.event_created ? new Date(Number(event.event_created) * (Number(event.event_created) < 1e12 ? 1000 : 1)).toISOString() : new Date(now).toISOString();
+    if (!to) return "no-number";
+    if (Number(event.direction) === 1) {
+      // Ours? The latest not yet confirmed log row to this number from this line.
+      const since = new Date(now - 2 * 864e5).toISOString();
+      const rows = (await db.collection("sms_log").where("to", "==", to).get()).docs
+        .map((d) => ({ ref: d.ref, ...d.data() }))
+        .filter((r) => r.ok && !r.phone_at && r.at >= since && (!l4 || r.line === l4))
+        .sort((a, b) => String(b.at).localeCompare(String(a.at)));
+      const hit = rows.find((r) => same(r.text, text)) || rows[0];
+      if (hit) {
+        await hit.ref.set({ phone_at: at }, { merge: true });
+        if (hit.activity_id) await db.collection("lead_activities").doc(hit.activity_id).set({ sms_phone: "sent", sms_phone_at: at }, { merge: true }).catch(() => undefined);
+        return "confirmed";
+      }
+      // Sent by hand from the phone: on the lead's timeline too.
+      if (contacts && (await contacts.of(to).catch(() => null))) return "contact";
+      const lead = await leadOfPhone(to);
+      if (!lead) return "no-lead";
+      const s = await staffOfLine(l4);
+      await db.collection("lead_activities").add({ lead_id: lead.id, text: `✉️ SMS (telefondan) — ${s ? s.full_name || s.email : `…${l4}`}`, kind: "sms", sms_text: text, sms_kind: "phone", sms_ok: true, sms_phone: "sent", sms_phone_at: at, actor_email: s ? s.email : "system", actor_name: s ? s.full_name || s.email : "Mois Zvonki", created_at: at });
+      return "phone-sent";
+    }
+    // A customer's SMS to our work line.
+    if (contacts && (await contacts.of(to).catch(() => null))) return "contact";
+    const lead = await leadOfPhone(to);
+    if (!lead) return "no-lead";
+    await db.collection("lead_activities").add({ lead_id: lead.id, text: `💬 Mijoz SMS yozdi (…${l4} raqamiga)`, kind: "sms", sms_dir: "in", sms_text: text, sms_ok: true, actor_email: "system", actor_name: "Mois Zvonki", created_at: at });
+    await db.collection("leads").doc(lead.id).set({ last_contact_at: at, updated_at: new Date(now).toISOString() }, { merge: true });
+    return "reply";
+  };
+
+  // SMS accepted 15+ minutes ago that no phone reported → «⚠ telefondan
+  // ketmadi» on the timeline — only once phones do report (hook seen).
+  const flagLate = async (now) => {
+    const seen = ((await db.collection("crm_meta").doc("sms").get()).data() || {}).hook_seen_at;
+    if (!seen || Date.parse(seen) < now - 7 * 864e5) return;
+    const from = new Date(now - 864e5).toISOString();
+    const to = new Date(now - 15 * 60e3).toISOString();
+    const rows = (await db.collection("sms_log").where("at", ">=", from).get()).docs.map((d) => ({ ref: d.ref, ...d.data() }));
+    for (const r of rows.filter((x) => x.ok && !x.phone_at && !x.late_flagged && x.at <= to)) {
+      await r.ref.set({ late_flagged: true }, { merge: true });
+      if (r.activity_id) await db.collection("lead_activities").doc(r.activity_id).set({ sms_phone: "late" }, { merge: true }).catch(() => undefined);
+    }
+  };
+
+  // Ask Mois Zvonki for «sms.message» events (an admin's key does it; the
+  // call hooks stay as they are).
+  const subscribe = async (url) => {
+    if (!url) return;
+    for (const l4 of keys.keys()) {
+      try {
+        await api(l4, "webhook.subscribe", { hooks: { "sms.message": url } });
+        console.log(`SMS: sms.message webhook subscribed (key …${l4})`);
+        return;
+      } catch (err) {
+        console.log(`SMS: sms.message subscribe with …${l4} failed: ${String(err.message).slice(0, 80)}`);
+      }
+    }
+  };
+
   let busy = false;
   const tick = async (now = Date.now()) => {
     if (busy || !keys.size) return;
@@ -259,6 +341,7 @@ function create(db, { domain, keysRaw, contacts, firstTask, apiFetch = fetch } =
     try {
       const cfg = await settings();
       if (!(await workNow(now))) return;
+      await flagLate(now).catch(() => undefined);
       await tickReady(cfg, now);
       await tickDebt(cfg, now);
     } catch (err) {
@@ -267,12 +350,13 @@ function create(db, { domain, keysRaw, contacts, firstTask, apiFetch = fetch } =
       busy = false;
     }
   };
-  const start = () => {
+  const start = (hookUrl) => {
     if (!keys.size) {
       console.log("SMS: no MOIZVONKI_SMS_KEYS — SMS sending is off");
       return;
     }
     console.log(`SMS: Mois Zvonki keys for ${keys.size} phone(s)`);
+    subscribe(hookUrl).catch(() => undefined);
     setInterval(() => tick().catch(() => undefined), 5 * 60e3);
   };
 
@@ -342,7 +426,7 @@ function create(db, { domain, keysRaw, contacts, firstTask, apiFetch = fetch } =
     });
   };
 
-  return { register, start, tick, send, learn, autoNoAnswer, lineOfStaff, parseKeys };
+  return { register, start, tick, send, learn, autoNoAnswer, lineOfStaff, parseKeys, onPhoneSms, flagLate };
 }
 
 // Sellers' phones show in the list even without a key (to say «no key»).
