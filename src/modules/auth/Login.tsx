@@ -52,7 +52,16 @@ export default function Login() {
         err && typeof err === "object" && "code" in err
           ? String((err as { code: unknown }).code)
           : "";
-      setError(errorMessage(code));
+      // Firebase's own words for an unexpected error (e.g. «auth/internal-error»):
+      // the server answer is in customData._serverResponse.
+      const detail = (() => {
+        const e = err as { message?: string; customData?: { _serverResponse?: string; message?: string } };
+        const raw = String(e?.customData?._serverResponse || e?.customData?.message || "");
+        const m = raw.match(/"message"\s*:\s*"([^"]{1,200})"/);
+        return (m ? m[1] : raw || String(e?.message || "")).slice(0, 200);
+      })();
+      const known = errorMessage(code);
+      setError(code === "auth/internal-error" || known.startsWith("Kirishda xatolik") ? `${known} ${detail ? "Firebase: " + detail : ""}`.trim() : known);
       // Tell the owner someone failed to sign in (meta-webhook/loginAlert.js).
       if (code && code !== "auth/network-request-failed") {
         void fetch("/webhooks/login-fail", {
