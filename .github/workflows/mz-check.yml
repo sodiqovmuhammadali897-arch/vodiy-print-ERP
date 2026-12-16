@@ -27,7 +27,7 @@ jobs:
           envs: DAYS
           command_timeout: 5m
           script: |
-            for k in MOIZVONKI_DOMAIN MOIZVONKI_USER_EMAIL MOIZVONKI_API_KEY; do export $k="$(grep "^$k=" /opt/meta-webhook/.env | head -1 | cut -d= -f2-)"; done
+            for k in MOIZVONKI_DOMAIN MOIZVONKI_USER_EMAIL MOIZVONKI_API_KEY MOIZVONKI_SMS_KEYS; do export $k="$(grep "^$k=" /opt/meta-webhook/.env | head -1 | cut -d= -f2-)"; done
             cat > /tmp/vp-mz.js <<'JS'
             const admin = require("/opt/meta-webhook/node_modules/firebase-admin");
             admin.initializeApp({ credential: admin.credential.cert(require("/opt/meta-webhook/service-account.json")) });
@@ -39,6 +39,15 @@ jobs:
               try { return JSON.parse(text); } catch { console.log(`HTTP ${r.status} ${r.headers.get("content-type")} (${text.length} chars): ${text.slice(0, 120).replace(/\d{6,}/g, "#")}`); return {}; }
             };
             (async () => {
+              // SMS keys (sms.js): each phone's login + key against a harmless read. Logins masked, keys never printed.
+              console.log(`== domain: ${process.env.MOIZVONKI_DOMAIN ? mask(process.env.MOIZVONKI_DOMAIN.split(".")[0]) + "." + process.env.MOIZVONKI_DOMAIN.split(".").slice(1).join(".") : "— empty"}`);
+              const smsKeys = (process.env.MOIZVONKI_SMS_KEYS || "").split(/[\n,;]+/).map((x) => x.trim().match(/^\+?(\d{4,})\s*[=:]\s*(?:([^\s:=]+@[^\s:=]+)\s*:\s*)?(\S+)$/)).filter(Boolean);
+              console.log(`== SMS keys: ${smsKeys.length} phone(s)`);
+              for (const m of smsKeys) {
+                const r = await fetch(`https://${process.env.MOIZVONKI_DOMAIN}/api/v1`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user_name: (m[2] || "").toLowerCase(), api_key: m[3], action: "calls.get_sms_templates" }) }).catch((e) => ({ ok: false, status: 0, text: async () => e.message }));
+                const t = await r.text();
+                console.log(`…${m[1].slice(-4)} · login ${m[2] ? mask(m[2]) : "— none"} · HTTP ${r.status} · ${r.ok && !/error/i.test(t) ? "OK" : t.slice(0, 120)}`);
+              }
               const days = Number(process.env.DAYS) || 2;
               const to = Math.floor(Date.now() / 1000), from = to - days * 86400;
               const res = await api("calls.list", { from_date: from, to_date: to, supervised: 1, max_results: 500 });
