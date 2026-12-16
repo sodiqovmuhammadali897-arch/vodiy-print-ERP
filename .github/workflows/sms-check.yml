@@ -1,0 +1,43 @@
+name: SMS check (read only)
+
+# Run by hand (2026-12-16, owner: «boshida borib keyin bormay qoldi»):
+# the latest SMS the server tried (meta-webhook/sms.js → sms_log) — time,
+# phone line, kind, sent or the error — and today's count per line. The
+# customer's number is cut to its last 2 digits; the text is not printed.
+# Then the server's own SMS log lines (masked) from journald.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: SMS
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          command_timeout: 5m
+          script: |
+            cat > /tmp/vp-sms.js <<'JS'
+            const admin = require("/opt/meta-webhook/node_modules/firebase-admin");
+            admin.initializeApp({ credential: admin.credential.cert(require("/opt/meta-webhook/service-account.json")) });
+            const db = admin.firestore();
+            const t = (s) => (s ? new Date(Date.parse(s) + 5 * 3600e3).toISOString().slice(5, 16).replace("T", " ") : "—");
+            const cut = (s) => String(s || "").replace(/\+?\d{7,}/g, (m) => "***" + m.slice(-2)).replace(/[\w.+-]+@[\w.-]+/g, "***@***");
+            (async () => {
+              const rows = (await db.collection("sms_log").orderBy("at", "desc").limit(30).get()).docs.map((d) => d.data());
+              console.log(`== last ${rows.length} SMS (Tashkent time)`);
+              for (const r of rows) console.log(`${t(r.at)} · …${r.line} ${r.sender || ""} · ${r.kind} · to ***${String(r.to || "").slice(-2)} · ${r.parts || 1} part · ${r.ok ? "SENT (Mois Zvonki accepted)" : "FAILED: " + cut(r.error)} · by ${r.by_name || ""}`);
+              const day = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
+              console.log(`== today ${day}: ${JSON.stringify(((await db.collection("sms_days").doc(day).get()).data() || {}).lines || {})}`);
+              const ml = ((await db.collection("crm_meta").doc("mz_lines").get()).data() || {}).lines || {};
+              console.log(`== learned logins: ${Object.keys(ml).map((k) => "…" + k).join(", ") || "none"}`);
+              process.exit(0);
+            })().catch((e) => { console.log("failed:", e.message); process.exit(1); });
+            JS
+            cd /opt/meta-webhook && node /tmp/vp-sms.js; rm -f /tmp/vp-sms.js
+            echo "== server log (SMS lines, masked)"
+            journalctl -u meta-webhook --since "-6 hours" --no-pager 2>/dev/null | grep -i "sms" | sed -E 's/\+?[0-9]{7,}/***/g; s/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/***@***/g' | tail -30
