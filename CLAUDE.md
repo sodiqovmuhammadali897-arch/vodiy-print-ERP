@@ -1245,6 +1245,19 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   key (google.com/recaptcha, v3, printvodiy.uz) and registers the web app
   in Firebase → App Check with the secret. Enforce Firestore/Auth only after
   a day of «verified» requests (yesterday's app has no App Check).
+  **Sign-in outage 2026-12-16 evening** (owner changed Firebase Auth
+  settings while following the security steps; the project is on Identity
+  Platform now): 1) Password policy was «Require» → staff with old
+  passwords got `auth/password-does-not-meet-requirements` — set to Notify
+  (auth-check shows enforcementState OFF, min 6); 2) a **blocking function
+  (Before sign in) pointed at our callable attendance function** → every
+  sign-in failed with `auth/internal-error` «HTTP Cloud Function returned an
+  error … Tizimga kirish talab qilinadi» — owner set both blocking triggers
+  to None, sign-in works again. Login.tsx now shows the error code, Firebase's
+  own text for unexpected errors, and plain hints for password policy / App
+  Check / disabled e-mail sign-in; loginAlert reports unknown codes too.
+  `auth-check.yml` (read only) prints the project's auth config (password
+  policy, e-mail reCAPTCHA, MFA) and every account's state (masked).
   **Wrong sign-in alerts (owner: «kimdir kirmoqchi bo'lsa eslatma bersin,
   xato kod tersa»):** Login.tsx reports a failed sign-in (any auth/* code
   but network) to `POST /webhooks/login-fail` → `meta-webhook/
