@@ -1,0 +1,39 @@
+name: Auth settings check (read only)
+
+# Run by hand (2026-12-16, sign-in stopped with auth/internal-error after the
+# owner changed Firebase Authentication settings): the project's sign-in
+# config (password policy, email reCAPTCHA, MFA, sign-up / delete) and each
+# staff account's state (disabled, MFA, providers). E-mails masked.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Auth
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          command_timeout: 5m
+          script: |
+            cat > /tmp/vp-auth.js <<'JS'
+            const admin = require("/opt/meta-webhook/node_modules/firebase-admin");
+            admin.initializeApp({ credential: admin.credential.cert(require("/opt/meta-webhook/service-account.json")) });
+            const mask = (e) => { const [u, d] = String(e || "").split("@"); return u ? `${u.slice(0, 2)}***@${d || ""}` : "—"; };
+            (async () => {
+              try {
+                const pc = await admin.auth().projectConfigManager().getProjectConfig();
+                console.log("== project config:", JSON.stringify(pc.toJSON ? pc.toJSON() : pc));
+              } catch (e) { console.log("project config failed:", e.message); }
+              const users = (await admin.auth().listUsers(1000)).users;
+              for (const u of users) {
+                console.log(`${mask(u.email)} · disabled ${u.disabled} · verified ${u.emailVerified} · providers ${(u.providerData || []).map((p) => p.providerId).join(",")} · mfa ${(u.multiFactor && u.multiFactor.enrolledFactors || []).length} · pwd ${u.passwordHash ? "set" : "none"} · last ${u.metadata.lastSignInTime || "—"} · refresh ${u.metadata.lastRefreshTime || "—"} · validSince ${u.tokensValidAfterTime || "—"}`);
+              }
+              process.exit(0);
+            })().catch((e) => { console.log("failed:", e.message); process.exit(1); });
+            JS
+            cd /opt/meta-webhook && node /tmp/vp-auth.js; rm -f /tmp/vp-auth.js
