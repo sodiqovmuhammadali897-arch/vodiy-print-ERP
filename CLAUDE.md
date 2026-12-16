@@ -1223,6 +1223,15 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   share the new ad account with the old BM (Assign partners, View
   performance) and assign it to vodiy-erp; then set `META_AD_ACCOUNT_ID`.
   `meta-check.yml` now lists every ad account the key sees (BM, 7-day spend).
+  **Firebase review (2026-12-16**, owner: «firebase to'liq xavfsizmi»): login
+  is e-mail + password and the rules trust `token.email` without
+  `email_verified`, so if the console allows self sign-up a stranger could
+  register a staff e-mail that has no account yet. Owner told to turn off
+  Authentication → Settings → User actions «Enable create (sign-up)» /
+  «Enable delete» (not confirmed yet). Rules: the own-e-mail docs
+  (lesson_progress, push_subs/prefs/tests, push_meta/public, activity_daily)
+  now need `isStaff()`, not just a signed-in account
+  (`tests-rules/staffonly.rules.test.mjs`, 13 cases, emulator).
   **2026-12-15:** Windsor (Claude only, not the ERP) shows the new account
   «ad account» act_29375376415460999 — ads there since 04.12 ($164.59 →
   222 form leads to 15.12, $0.74 a lead; old account $262.64 → 170, $1.54).

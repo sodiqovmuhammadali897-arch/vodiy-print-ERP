@@ -343,24 +343,24 @@ service cloud.firestore {
       allow write: if false;
     }
     match /lesson_progress/{em} {
-      allow read: if isAdmin() || (isSignedIn() && em == email());
-      allow write: if isSignedIn() && em == email();
+      allow read: if isAdmin() || (isStaff() && em == email());
+      allow write: if isStaff() && em == email();
     }
     // Push-bildirishnomalar (meta-webhook/push.js): each person manages
     // their own devices and choices; the keys are server-only except the
     // public one.
     match /push_subs/{id} {
-      allow read, delete: if isSignedIn() && resource.data.email == email();
-      allow create, update: if isSignedIn() && request.resource.data.email == email();
+      allow read, delete: if isStaff() && resource.data.email == email();
+      allow create, update: if isStaff() && request.resource.data.email == email();
     }
     match /push_prefs/{em} {
-      allow read, write: if isSignedIn() && em == email();
+      allow read, write: if isStaff() && em == email();
     }
     match /push_tests/{em} {
-      allow create, update: if isSignedIn() && em == email();
+      allow create, update: if isStaff() && em == email();
     }
     match /push_meta/public {
-      allow read: if isSignedIn();
+      allow read: if isStaff();
     }
     match /push_meta/{id} {
       allow read, write: if false;
@@ -696,7 +696,7 @@ service cloud.firestore {
     // can read the whole day's rows to render the team leaderboard.
     match /activity_daily/{id} {
       allow read: if isStaff();
-      allow create, update: if isSignedIn() && request.resource.data.email == email();
+      allow create, update: if isStaff() && request.resource.data.email == email();
       allow delete: if isAdmin();
     }
 
