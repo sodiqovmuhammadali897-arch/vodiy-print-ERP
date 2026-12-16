@@ -21,6 +21,7 @@ jobs:
           password: ${{ secrets.SERVER_PASSWORD }}
           command_timeout: 5m
           script: |
+            for k in MOIZVONKI_DOMAIN MOIZVONKI_SMS_KEYS; do export $k="$(grep "^$k=" /opt/meta-webhook/.env | head -1 | cut -d= -f2-)"; done
             cat > /tmp/vp-sms.js <<'JS'
             const admin = require("/opt/meta-webhook/node_modules/firebase-admin");
             admin.initializeApp({ credential: admin.credential.cert(require("/opt/meta-webhook/service-account.json")) });
@@ -36,6 +37,19 @@ jobs:
               console.log(`== phone reports (sms.message) last seen: ${t(((await db.collection("crm_meta").doc("sms").get()).data() || {}).hook_seen_at)}`);
               const ml = ((await db.collection("crm_meta").doc("mz_lines").get()).data() || {}).lines || {};
               console.log(`== learned logins: ${Object.keys(ml).map((k) => "…" + k).join(", ") || "none"}`);
+              // Which events Mois Zvonki sends us (webhook.list with an admin key) — hosts only.
+              for (const part of (process.env.MOIZVONKI_SMS_KEYS || "").split(/[,;]+/)) {
+                const m = part.trim().match(/^\+?(\d{4,})\s*[=:]\s*(?:([^\s:=]+@[^\s:=]+)\s*:\s*)?(\S+)$/);
+                if (!m) continue;
+                const r = await fetch(`https://${process.env.MOIZVONKI_DOMAIN}/api/v1`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user_name: (m[2] || "").toLowerCase(), api_key: m[3], action: "webhook.list" }) });
+                const txt = await r.text();
+                if (!r.ok || /error/i.test(txt)) continue;
+                let j = {}; try { j = JSON.parse(txt); } catch {}
+                console.log(`== webhooks (key …${m[1].slice(-4)}): ${Object.entries(j).map(([k, v]) => k + " → " + String(v).replace(/^https?:\/\/([^/]+).*$/, "$1")).join("; ") || "none"}`);
+                break;
+              }
+              const since = new Date(Date.now() - 2 * 3600e3).toISOString();
+              console.log(`== calls in the last 2 h: ${(await db.collection("calls").where("created_at", ">=", since).get()).size}`);
               process.exit(0);
             })().catch((e) => { console.log("failed:", e.message); process.exit(1); });
             JS
