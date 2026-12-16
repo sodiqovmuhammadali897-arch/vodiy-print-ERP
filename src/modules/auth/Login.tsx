@@ -17,8 +17,15 @@ const errorMessage = (code: string): string => {
       return "Juda ko'p urinish. Biroz kuting va qayta urinib ko'ring.";
     case "auth/network-request-failed":
       return "Internet aloqasi bilan bog'liq muammo.";
+    case "auth/password-does-not-meet-requirements":
+      return "Parol Firebase'dagi yangi parol talablariga mos emas (Authentication → Settings → Password policy). Rahbar parolni yangilashi yoki talabni «Notify» qilishi kerak.";
+    case "auth/firebase-app-check-token-is-invalid":
+    case "auth/missing-app-check-token":
+      return "Firebase App Check kirishni to'sdi (konsolda «Enforce» yoqilgan). Rahbar App Check → Authentication → «Unenforce» qilsin.";
+    case "auth/operation-not-allowed":
+      return "Firebase'da Email/Parol bilan kirish o'chirilgan (Authentication → Sign-in method).";
     default:
-      return "Kirishda xatolik yuz berdi. Qayta urinib ko'ring.";
+      return `Kirishda xatolik yuz berdi (${code || "noma'lum"}). Qayta urinib ko'ring.`;
   }
 };
 

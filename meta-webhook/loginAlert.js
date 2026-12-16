@@ -18,7 +18,7 @@ const REASONS = {
 };
 const DAY_CAP = 40;
 
-const reasonText = (code) => REASONS[code] || null;
+const reasonText = (code) => REASONS[code] || (/^auth\/[a-z0-9-]{3,60}$/.test(String(code || "")) && code !== "auth/network-request-failed" ? `boshqa xato: ${code}` : null);
 
 // The tries from one address on which a message goes out.
 const shouldSend = (n) => n === 1 || n === 3 || n === 10 || n === 25 || (n > 25 && n % 50 === 0);
