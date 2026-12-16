@@ -1245,6 +1245,16 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   key (google.com/recaptcha, v3, printvodiy.uz) and registers the web app
   in Firebase → App Check with the secret. Enforce Firestore/Auth only after
   a day of «verified» requests (yesterday's app has no App Check).
+  **Wrong sign-in alerts (owner: «kimdir kirmoqchi bo'lsa eslatma bersin,
+  xato kod tersa»):** Login.tsx reports a failed sign-in (any auth/* code
+  but network) to `POST /webhooks/login-fail` → `meta-webhook/
+  loginAlert.js` → admins (not manager accounts) in Telegram: e-mail typed
+  + whose (staff name or «xodim emas»), reason, Nth try from that IP today,
+  IP (nginx X-Real-IP), browser · system, Tashkent time. No auth, so
+  throttled in memory: per IP the 1st/3rd/10th/25th/every 50th try, ≤ 40 a
+  day (+ one «to'xtatildi» note); nothing stored. Tries made straight
+  against Firebase (not through our page) are not seen — App Check closes
+  that once enforced.
   **2026-12-15:** Windsor (Claude only, not the ERP) shows the new account
   «ad account» act_29375376415460999 — ads there since 04.12 ($164.59 →
   222 form leads to 15.12, $0.74 a lead; old account $262.64 → 170, $1.54).

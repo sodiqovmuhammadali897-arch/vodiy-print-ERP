@@ -115,6 +115,8 @@ const content = require("./content").create(db);
 content.register(app);
 // Offer photos, kept as uploaded on the VPS (photos.js).
 require("./photos").register(app, { db });
+// A wrong sign-in on the ERP page → the admins in Telegram (loginAlert.js).
+require("./loginAlert").create(db, { telegram: process.env.TELEGRAM_BOT_TOKEN ? require("./telegram").telegram : null }).register(app);
 // Eski mijozlarga qo'ng'iroq: each sales manager's daily list (recall.js).
 const recall = process.env.TELEGRAM_BOT_TOKEN ? require("./recall").create(db) : null;
 // Qarz undirish: each sales manager's debts, daily (debts.js).

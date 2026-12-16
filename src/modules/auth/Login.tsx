@@ -46,6 +46,15 @@ export default function Login() {
           ? String((err as { code: unknown }).code)
           : "";
       setError(errorMessage(code));
+      // Tell the owner someone failed to sign in (meta-webhook/loginAlert.js).
+      if (code && code !== "auth/network-request-failed") {
+        void fetch("/webhooks/login-fail", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: email.trim(), code }),
+          keepalive: true,
+        }).catch(() => undefined);
+      }
       setSubmitting(false);
     }
   };
