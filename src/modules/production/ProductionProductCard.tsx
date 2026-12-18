@@ -9,7 +9,7 @@ import type { Brand, Customer, Holiday, Order, OrderFile, OrderProduct, OrderSta
 import type { Staff } from "../../lib/permissions";
 import StatusBadge, { orderStatusLabel } from "../../components/ui/StatusBadge";
 import ProductionBadge from "../../components/ui/ProductionBadge";
-import { PRODUCTION_COMPANIES, PRODUCTION_LINE_STATUSES } from "../../lib/orderConstants";
+import { PRODUCTION_COMPANIES, PRODUCTION_LINE_STATUSES, deadlineDone } from "../../lib/orderConstants";
 import { deadlineInfo } from "../../lib/workingDays";
 import { formatDate } from "../../lib/format";
 
@@ -49,7 +49,7 @@ type Props = (DispatchProps | PechatnikProps) & {
 export default function ProductionProductCard(props: Props) {
   // customer / brand are no longer shown to production (2026-12-09).
   const { product, order, holidays, files, mode } = props;
-  const dl = deadlineInfo(order.deadline, holidays);
+  const dl = deadlineDone(order.status) ? null : deadlineInfo(order.deadline, holidays);
   const isTextile = product.category === "Textil";
   // Order lines created before this feature shipped don't have these
   // fields in Firestore at all (undefined, not just empty) — fall back

@@ -1013,6 +1013,15 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   for them (`celebrate.hiddenFromTeam`, `lib/adminOrders.ts`; older rows: no
   manager_id = admin's). An order the owner types for a seller stays visible.
   UI only — celebrations stay readable by staff in the rules.
+- **No «kechikdi» on finished orders — 2026-12-18** (owner, a column of
+  «89 kun kechikdi» on delivered/closed orders: «tayyorga olsa ham doim
+  kechikdi deb turadi»): `orderConstants.deadlineDone` (ready,
+  ready_to_deliver, delivered, closed, cancelled) blanks the deadline
+  countdown in Buyurtmalar (row + «kechikkan» stat), the order card / side
+  panel, Qarzdorlik, Ishlab chiqarish (list + card) and Hisobot's late
+  buckets; the assistant bot's «overdue» list uses the same set (chief.js
+  already did). No finish date is stored, so «on time / late» after the
+  fact is not shown.
 - **Draft → real order splits too — 2026-12-02** (owner, with a lead's
   order holding 3 products under one number: «nega bitta id bo'ldi, alohida
   ajralmadi»): the wizard split one-order-per-product only for NEW orders;

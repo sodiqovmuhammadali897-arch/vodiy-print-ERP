@@ -20,7 +20,7 @@ import type { Brand, Customer, Holiday, Order, OrderFile, OrderPayment, OrderPro
 import StatusBadge, { ORDER_STATUS_OPTIONS, orderStatusLabel } from "../../components/ui/StatusBadge";
 import CustomerTypeBadge from "../../components/ui/CustomerTypeBadge";
 import ProductionCompanyBadges from "../../components/ui/ProductionCompanyBadges";
-import { ORDER_STAGE_GROUPS, orderStageIndex } from "../../lib/orderConstants";
+import { ORDER_STAGE_GROUPS, deadlineDone, orderStageIndex } from "../../lib/orderConstants";
 import { formatDate, formatDateTime, formatMoney } from "../../lib/format";
 import { deadlineInfo } from "../../lib/workingDays";
 import { exportNodeToPdf } from "../../lib/exportPdf";
@@ -90,7 +90,7 @@ export default function OrdersSidePanel({
     setPrivateNote(order.private_note || "");
   }, [order.id]);
 
-  const dl = deadlineInfo(order.deadline, holidays);
+  const dl = deadlineDone(order.status) ? null : deadlineInfo(order.deadline, holidays);
   const remaining =
     Number(order.remaining_amount || 0) ||
     Math.max(0, Number(order.total_amount || 0) - Number(order.paid_amount || 0));

@@ -216,7 +216,7 @@ const createTools = (db) => {
       const [orders, customers] = await Promise.all([all("orders"), all("customers")]);
       const byId = new Map(customers.map((c) => [c.id, c]));
       const today = todayCode();
-      const finished = new Set(["delivered", "closed", "cancelled"]);
+      const finished = new Set(["ready", "ready_to_deliver", "delivered", "closed", "cancelled"]);
       const list = orders
         .filter((o) => !o.is_draft)
         .filter((o) => include_finished || status || !finished.has(o.status))

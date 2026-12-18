@@ -123,6 +123,19 @@ export const PRODUCTION_LINE_STATUSES: OrderStatus[] = [
 // (Ishlab chiqarish / Pechatnik) waiting to be assigned or worked on.
 export const ORDER_CLOSED_STATUSES: OrderStatus[] = ["delivered", "closed", "cancelled"];
 
+// Once an order is ready (or past it) its deadline has been met or no longer
+// matters — no «N kun kechikdi» for it (owner 2026-12-18: «yopilgan,
+// yetkazilgan, tayyorga olsa ham kechikdi deb turibdi»).
+export const DEADLINE_DONE_STATUSES: OrderStatus[] = [
+  "ready",
+  "ready_to_deliver",
+  "delivered",
+  "closed",
+  "cancelled",
+];
+export const deadlineDone = (status: string | null | undefined): boolean =>
+  DEADLINE_DONE_STATUSES.includes(status as OrderStatus);
+
 export const ORDER_STATUSES: { key: OrderStatus; label: string; cls: string }[] = [
   { key: "new", label: "Yangi", cls: "bg-sky-100 text-sky-700" },
   {

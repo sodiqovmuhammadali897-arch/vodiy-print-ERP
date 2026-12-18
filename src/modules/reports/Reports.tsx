@@ -35,7 +35,7 @@ import { Link } from "react-router-dom";
 import type { Staff } from "../../lib/permissions";
 import { formatDate, formatMoney, formatMoneyShort, monthNameUz } from "../../lib/format";
 import { monthRange as calendarMonthRange } from "../../lib/workdays";
-import { customerTypeInfo } from "../../lib/orderConstants";
+import { customerTypeInfo, deadlineDone } from "../../lib/orderConstants";
 import { remainingTimeLabel } from "../../lib/remainingTime";
 import {
   dayBuckets,
@@ -614,7 +614,7 @@ export default function Reports() {
   // independent of the selected date range — a late order matters today
   // regardless of when it was placed.
   const lateBuckets = useMemo(() => {
-    const active = orders.filter((o) => !["delivered", "closed", "cancelled"].includes(o.status));
+    const active = orders.filter((o) => !deadlineDone(o.status));
     const rows = active
       .map((o) => ({ order: o, rt: remainingTimeLabel(o.deadline) }))
       .filter((r): r is { order: Order; rt: NonNullable<ReturnType<typeof remainingTimeLabel>> } => !!r.rt);

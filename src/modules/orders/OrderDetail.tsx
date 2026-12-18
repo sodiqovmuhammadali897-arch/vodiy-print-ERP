@@ -50,7 +50,7 @@ import { pivotTextileBreakdown } from "../../lib/textileMatrix";
 import { formatDate, formatDateTime, formatMoney } from "../../lib/format";
 import { deadlineInfo } from "../../lib/workingDays";
 import { nextOrderNumber } from "../../lib/numbering";
-import { ORDER_STATUSES } from "../../lib/orderConstants";
+import { ORDER_STATUSES, deadlineDone } from "../../lib/orderConstants";
 import { changeOrderStatus } from "../../lib/orderStatus";
 import { maybePromoteCustomer } from "../../lib/orderService";
 import { useAuth } from "../../lib/AuthContext";
@@ -296,7 +296,7 @@ export default function OrderDetail() {
   const debt =
     Number(order.remaining_amount || 0) ||
     Math.max(0, Number(order.total_amount) - Number(order.paid_amount));
-  const dl = deadlineInfo(order.deadline, holidays);
+  const dl = deadlineDone(order.status) ? null : deadlineInfo(order.deadline, holidays);
   const textileMatrix = pivotTextileBreakdown(products);
   const textileProductName =
     products.find(

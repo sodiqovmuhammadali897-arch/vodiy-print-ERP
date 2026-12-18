@@ -32,7 +32,7 @@ import type {
 import AsyncState from "../../components/ui/AsyncState";
 import StatCard from "../../components/ui/StatCard";
 import StatusBadge, { ORDER_STATUS_OPTIONS, orderStatusLabel } from "../../components/ui/StatusBadge";
-import { ORDER_CLOSED_STATUSES, ORDER_STAGE_GROUPS } from "../../lib/orderConstants";
+import { ORDER_CLOSED_STATUSES, ORDER_STAGE_GROUPS, deadlineDone } from "../../lib/orderConstants";
 import { changeOrderStatus } from "../../lib/orderStatus";
 import { maybePromoteCustomer } from "../../lib/orderService";
 import { backfillOrderBrand } from "../../lib/brandSync";
@@ -233,7 +233,7 @@ export default function Orders() {
     const countIn = (group: (typeof ORDER_STAGE_GROUPS)[number]) =>
       monthOrders.filter((r) => group.statuses.includes(r.status)).length;
     const overdue = monthOrders.filter(
-      (r) => !ORDER_CLOSED_STATUSES.includes(r.status) && remainingTimeLabel(r.deadline)?.overdue,
+      (r) => !deadlineDone(r.status) && remainingTimeLabel(r.deadline)?.overdue,
     ).length;
     return {
       total: monthOrders.length,
@@ -555,7 +555,7 @@ export default function Orders() {
                 </thead>
                 <tbody className="divide-y divide-ink-100">
                   {pageRows.map((o) => {
-                    const rt = remainingTimeLabel(o.deadline);
+                    const rt = deadlineDone(o.status) ? null : remainingTimeLabel(o.deadline);
                     return (
                       <tr
                         key={o.id}

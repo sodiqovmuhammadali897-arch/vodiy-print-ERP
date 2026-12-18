@@ -4,7 +4,7 @@ import { CheckCircle2, Lock, PackageCheck, Printer, Search, X } from "lucide-rea
 import { listAll, subscribeAll, updateOne } from "../../lib/firestoreDb";
 import type { Brand, Holiday, Order, OrderFile, OrderProduct, OrderStatus } from "../../lib/types";
 import type { Staff } from "../../lib/permissions";
-import { ORDER_CLOSED_STATUSES, PRODUCTION_COMPANIES, PRODUCTION_LINE_STATUSES } from "../../lib/orderConstants";
+import { ORDER_CLOSED_STATUSES, PRODUCTION_COMPANIES, PRODUCTION_LINE_STATUSES, deadlineDone } from "../../lib/orderConstants";
 import { useAuth } from "../../lib/AuthContext";
 import { deadlineInfo } from "../../lib/workingDays";
 import { formatDate } from "../../lib/format";
@@ -93,7 +93,7 @@ export default function Production() {
     for (const product of products) {
       const order = ordersMap.get(product.order_id);
       if (!order || ORDER_CLOSED_STATUSES.includes(order.status)) continue;
-      const dl = deadlineInfo(order.deadline, holidays);
+      const dl = deadlineDone(order.status) ? null : deadlineInfo(order.deadline, holidays);
       out.push({
         id: product.id,
         product,

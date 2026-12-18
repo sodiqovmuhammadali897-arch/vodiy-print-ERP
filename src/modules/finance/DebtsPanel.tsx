@@ -4,7 +4,7 @@ import { Download, Wallet } from "lucide-react";
 import type { Customer, Order } from "../../lib/types";
 import { formatDate, formatMoney, formatMoneyShort } from "../../lib/format";
 import { deadlineInfo } from "../../lib/workingDays";
-import { orderStatusClass, orderStatusLabel } from "../../lib/orderConstants";
+import { deadlineDone, orderStatusClass, orderStatusLabel } from "../../lib/orderConstants";
 import { exportCsv } from "../../lib/exportCsv";
 import { DEBT_GROUPS, DEBT_PERIODS, debtView, type DebtGroup, type DebtPeriod } from "../../lib/debts";
 import AsyncState from "../../components/ui/AsyncState";
@@ -153,7 +153,7 @@ export default function DebtsPanel({ orders, customers, loading }: Props) {
             <tbody className="divide-y divide-ink-100">
               {shown.map(({ order, remaining, manager: who }) => {
                 const c = order.customer_id ? customers.get(order.customer_id) : undefined;
-                const dl = deadlineInfo(order.deadline, []);
+                const dl = deadlineDone(order.status) ? null : deadlineInfo(order.deadline, []);
                 return (
                   <tr key={order.id} className="hover:bg-ink-50/50">
                     <td className="table-td px-2 sm:px-4">
