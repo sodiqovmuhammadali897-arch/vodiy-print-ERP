@@ -55,6 +55,26 @@ jobs:
                 const x = (r.co[co] = r.co[co] || { sum: 0, n: 0, orders: new Set() });
                 x.sum += v; x.n++; x.orders.add(oid);
               }
+              // Sales vs cost vs profit by producer (line revenue = its share of the order total).
+              const prof = {};
+              for (const o of live.values()) {
+                const month = String(o.order_date || o.created_at || "").slice(0, 7);
+                if (month < "2026-09") continue;
+                const own = byOrder.get(o.id) || [];
+                const sum = own.reduce((s, l) => s + Number(l.total || 0), 0);
+                const scale = sum > 0 ? Number(o.total_amount || 0) / sum : 0;
+                own.forEach((l, i) => {
+                  const rev = Number(l.total || 0) * scale;
+                  const c = costs.find((x) => x.id === `${o.id}_L${i}`) || costs.find((x) => x.id === l.id);
+                  const co = String(l.production_company || "").trim() || "(bo'sh)";
+                  const r = ((prof[month] = prof[month] || {})[co] = prof[month]?.[co] || { rev: 0, crev: 0, cost: 0, n: 0, cn: 0 });
+                  r.rev += rev; r.n++;
+                  if (c) { r.crev += rev; r.cost += Number(c.total_cost || 0); r.cn++; }
+                });
+              }
+              console.log("\n== PROFIT month | producer | sales_mln | costed_sales_mln cost_mln profit_mln margin% | lines costed/all");
+              for (const m of Object.keys(prof).sort()) for (const [co, r] of Object.entries(prof[m]).sort((a, b) => b[1].rev - a[1].rev))
+                console.log(`${m} | ${co.padEnd(14)} | ${mln(r.rev).padStart(6)} | ${mln(r.crev).padStart(6)} ${mln(r.cost).padStart(6)} ${mln(r.crev - r.cost).padStart(6)} ${r.crev ? (Math.round((1 - r.cost / r.crev) * 1000) / 10) : "-"}% | ${r.cn}/${r.n}`);
               for (const m of Object.keys(months).sort()) {
                 const r = months[m];
                 console.log(`\n== ${m}: cost ${mln(r.total)} mln on ${r.n} lines | company from line ${r.src.line} (${mln(r.srcSum.line)}), from order ${r.src.order} (${mln(r.srcSum.order)}), none ${r.src.none} (${mln(r.srcSum.none)})`);
