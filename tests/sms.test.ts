@@ -155,3 +155,18 @@ describe("sms.js", () => {
     expect((db.data.crm_meta.get("mz_lines") as { lines: Record<string, { login: string }> }).lines["8855"].login).toBe("diy@x.uz");
   });
 });
+
+describe("SMS templates from the window", () => {
+  it("turns the customer's name into {Ism}, whole words only", () => {
+    expect(App.asTemplate("Assalomu alaykum, Dilshod! Dilshodbek emas.", "Dilshod")).toBe("Assalomu alaykum, {Ism}! Dilshodbek emas.");
+    expect(App.asTemplate("Salom, ALI!", "Ali")).toBe("Salom, {Ism}!");
+    expect(App.asTemplate("Salom!", "")).toBe("Salom!");
+    expect(App.fillSms(App.asTemplate("Rahmat, Dilshod!", "Dilshod"), { name: "Aziz" })).toBe("Rahmat, Aziz!");
+  });
+  it("says why a template can't be saved", () => {
+    expect(App.templateProblem("", "a")).toContain("nom");
+    expect(App.templateProblem("Nom", " ")).toContain("bo'sh");
+    expect(App.templateProblem("x".repeat(41), "a")).toContain("40");
+    expect(App.templateProblem("To'lov", "Rahmat")).toBeNull();
+  });
+});

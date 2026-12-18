@@ -1331,6 +1331,14 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
     Nuriddin's phone (the owner has no line → the lead's mas'ul's), the
     first arrived, 4 identical ones to one number in 4 min did not —
     phone/operator side. `sms-check.yml` (read only) prints the last 30.
+  - **Templates (2026-12-18**, owner: «shablon qo'shish va saqlab qo'yish
+    tugmasi»; mockup approved «Boshla»): SmsModal has «＋ Yangi shablon» and
+    «💾 Shablon sifatida saqlash» (name ≤ 40, text ≤ 480, `templateProblem`);
+    the lead's name in the text becomes {Ism} (`asTemplate`). «Faqat menga»
+    → `sms_templates/{id}` {owner_email, label, text} (rules: only the owner
+    of the template reads/edits, admin may read/delete;
+    `tests-rules/smstemplates.rules.test.mjs`), chips «👤 …» with ✎/✕.
+    «Hamma uchun» (owner only) → appended to `crm_settings/main.sms.templates`.
   - **Phone confirmation (owner «Ha, qo'sh»):** on start sms.js subscribes
     Mois Zvonki's `sms.message` webhook (with a key that works as admin;
     call hooks untouched) to the same /webhooks/moizvonki-calls URL;

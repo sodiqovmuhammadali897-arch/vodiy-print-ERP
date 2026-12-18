@@ -103,3 +103,27 @@ const call = async <T,>(path: string, body?: unknown): Promise<T> => {
 export const smsStatus = (leadId?: string) => call<SmsStatus>(`/webhooks/sms/status${leadId ? `?lead_id=${encodeURIComponent(leadId)}` : ""}`);
 export const sendSms = (p: { lead_id?: string; order_id?: string; phone?: string; text: string }) =>
   call<{ ok: boolean; line: string; sender: string }>("/webhooks/sms/send", p);
+
+// ── templates a seller saves from the SMS window (2026-12-18) ─────────
+// Personal ones live in sms_templates/{id} (owner only, firestore.rules);
+// shared ones in crm_settings/main.sms.templates (the owner only).
+export type PersonalSmsTemplate = { id: string; owner_email: string; label: string; text: string };
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// The customer's name in a typed text → {Ism}, so the template fits anyone.
+export function asTemplate(text: string, name: string): string {
+  const t = plainSms(text).trim();
+  const n = String(name || "").trim();
+  if (!n) return t;
+  return t.replace(new RegExp(`(^|[^\\p{L}'])(${escapeRe(n)})(?=$|[^\\p{L}'])`, "giu"), "$1{Ism}");
+}
+
+// A label and text that can be saved, or the reason they can't.
+export function templateProblem(label: string, text: string): string | null {
+  if (!label.trim()) return "Shablon nomini yozing";
+  if (label.trim().length > 40) return "Nom 40 belgidan oshmasin";
+  if (!text.trim()) return "Matn bo'sh";
+  if (text.trim().length > 480) return "Matn 480 belgidan oshmasin";
+  return null;
+}

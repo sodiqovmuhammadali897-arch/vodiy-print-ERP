@@ -401,6 +401,20 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // A seller's own SMS texts (SmsModal «💾 Shablon sifatida saqlash»,
+    // 2026-12-18): only the owner sees and changes them; an admin may too.
+    match /sms_templates/{id} {
+      allow read: if isStaff() && (resource.data.owner_email == email() || isAdmin());
+      allow create: if isStaff() && request.resource.data.owner_email == email()
+        && request.resource.data.text is string && request.resource.data.text.size() <= 640
+        && request.resource.data.label is string && request.resource.data.label.size() <= 40;
+      allow update: if isStaff() && resource.data.owner_email == email()
+        && request.resource.data.owner_email == email()
+        && request.resource.data.text is string && request.resource.data.text.size() <= 640
+        && request.resource.data.label is string && request.resource.data.label.size() <= 40;
+      allow delete: if isStaff() && (resource.data.owner_email == email() || isAdmin());
+    }
+
     match /amo_meta/{id} {
       allow read: if isStaff();
       allow write: if false;
