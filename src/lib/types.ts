@@ -266,6 +266,10 @@ export type OrderCost = {
   total_cost: number;
   source: "manual" | "catalog";
   product_name?: string; // the line's product when the cost was typed
+  // Who the money for this cost goes to (production_companies) — the
+  // «Kimga» on the Marja page, summed in Moliya → Tannarx taqsimoti.
+  vendor_id?: string | null;
+  vendor_name?: string;
   updated_at?: string;
   updated_by?: string;
 };

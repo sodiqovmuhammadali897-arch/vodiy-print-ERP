@@ -41,6 +41,7 @@ import StatCard from "../../components/ui/StatCard";
 import DateRangeFilter from "../../components/ui/DateRangeFilter";
 import SimpleDonutChart, { type DonutSlice } from "../../components/ui/SimpleDonutChart";
 import ExpensesPanel from "./ExpensesPanel";
+import CostSplitPanel from "./CostSplitPanel";
 import DebtsPanel from "./DebtsPanel";
 import SuppliersPanel from "./SuppliersPanel";
 import FinanceDashboard from "./dash/FinanceDashboard";
@@ -168,11 +169,14 @@ export default function Finance() {
   // Real profit from the costs typed on the Marja page (admin-only):
   // revenue − cost = gross; − the other expenses = net (supplier and raw
   // material payments are the cost itself, so they aren't subtracted twice).
+  const marginRows = useMemo(
+    () => (showMargin ? buildMarginRows(ordersInRange.filter(isSaleOrder), orderProducts, orderCosts) : []),
+    [showMargin, ordersInRange, orderProducts, orderCosts],
+  );
   const breakdown = useMemo(() => {
     if (!showMargin) return null;
-    const summary = summarize(buildMarginRows(ordersInRange.filter(isSaleOrder), orderProducts, orderCosts));
-    return profitBreakdown(summary, expensesInRange);
-  }, [showMargin, ordersInRange, orderProducts, orderCosts, expensesInRange]);
+    return profitBreakdown(summarize(marginRows), expensesInRange);
+  }, [showMargin, marginRows, expensesInRange]);
 
   const paymentTypeDonut: DonutSlice[] = useMemo(() => {
     const map = new Map<string, number>();
@@ -292,6 +296,12 @@ export default function Finance() {
         </h2>
         <SimpleDonutChart data={paymentTypeDonut} />
       </div>
+
+      {showMargin && (
+        <div id="tannarx">
+          <CostSplitPanel rows={marginRows} expenses={expensesInRange} range={range} />
+        </div>
+      )}
 
       <div id="xarajatlar">
         <ExpensesPanel expenses={expensesInRange} loading={loading} onChanged={load} />

@@ -52,6 +52,8 @@ export type MarginRow = {
   profit: number | null;
   margin: number | null; // %
   tracked: boolean; // the order is from the time costs are typed
+  vendorId: string | null; // «Kimga» saved with the cost
+  vendorName: string;
 };
 
 export { isSale as isSaleOrder } from "./salesPeriod";
@@ -103,6 +105,8 @@ export function buildMarginRows(
         profit: cost === null ? null : it.revenue - cost,
         margin: cost === null || it.revenue <= 0 ? null : ((it.revenue - cost) / it.revenue) * 100,
         tracked,
+        vendorId: (saved && saved.vendor_id) || null,
+        vendorName: (saved && saved.vendor_id && saved.vendor_name) || "",
       });
     }
   }

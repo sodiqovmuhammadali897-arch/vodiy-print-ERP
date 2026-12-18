@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { AlertTriangle, Coins, Download, Lock, Percent, Search, TrendingUp, Wallet, Wand2 } from "lucide-react";
 import { deleteOne, getOne, insertOne, listAll, listWhere, updateOne, upsertOne } from "../../lib/firestoreDb";
 import { giftboxCostLookup, type GiftboxSettings } from "../../lib/giftbox";
@@ -21,13 +21,14 @@ import {
   type MarginRow,
   COST_TRACKING_FROM,
 } from "../../lib/margin";
-import type { Customer, Order, OrderCost, OrderPayment, OrderProduct, Product, ProductCost } from "../../lib/types";
+import type { Customer, Order, OrderCost, OrderPayment, OrderProduct, Product, ProductCost, ProductionCompany } from "../../lib/types";
 import StatCard from "../../components/ui/StatCard";
 import AsyncState from "../../components/ui/AsyncState";
 import { cleanNumber, showNumber } from "../../lib/numInput";
 
 type View = "orders" | "products" | "managers";
-type Filter = "all" | "missing" | "costed" | "low" | "loss";
+type Filter = "all" | "missing" | "costed" | "novendor" | "low" | "loss";
+const NEW_VENDOR = "__new__";
 
 const MONTHS = ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentyabr", "Oktyabr", "Noyabr", "Dekabr"];
 const thisMonth = () => new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 7);
@@ -51,10 +52,12 @@ const marginChip = (m: number | null) =>
 export default function MarginPage() {
   const auth = useAuth();
   const allowed = canViewMargin(auth);
-  const [month, setMonth] = useState(thisMonth());
+  const [params] = useSearchParams();
+  const [month, setMonth] = useState(/^\d{4}-\d{2}$/.test(params.get("m") || "") ? (params.get("m") as string) : thisMonth());
   const [manager, setManager] = useState("");
   const [view, setView] = useState<View>("orders");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>(params.get("f") === "novendor" ? "novendor" : "all");
+  const [vendors, setVendors] = useState<ProductionCompany[]>([]);
   const [search, setSearch] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
   const [lines, setLines] = useState<OrderProduct[]>([]);
@@ -72,7 +75,7 @@ export default function MarginPage() {
     if (!allowed) return;
     void (async () => {
       try {
-        const [o, l, c, p, pc, cu, gs] = await Promise.all([
+        const [o, l, c, p, pc, cu, gs, vs] = await Promise.all([
           listAll<Order>("orders"),
           listAll<OrderProduct>("order_products"),
           listAll<OrderCost>("order_costs"),
@@ -80,7 +83,9 @@ export default function MarginPage() {
           listAll<ProductCost>("product_costs"),
           listAll<Customer>("customers").catch(() => [] as Customer[]),
           getOne<GiftboxSettings>("giftbox_settings", "main").catch(() => null),
+          listAll<ProductionCompany>("production_companies", { orderBy: ["name", "asc"] }).catch(() => [] as ProductionCompany[]),
         ]);
+        setVendors(vs);
         setGbSettings(gs);
         setCustomers(new Map(cu.map((x) => [x.id, [x.first_name, x.last_name].filter(Boolean).join(" ") || x.company || x.phone || ""])));
         setOrders(o.filter(isSaleOrder));
@@ -120,6 +125,7 @@ export default function MarginPage() {
   const shown = rows.filter((r) => {
     if (filter === "missing" && (r.cost !== null || !r.tracked)) return false;
     if (filter === "costed" && r.cost === null) return false;
+    if (filter === "novendor" && (r.cost === null || r.vendorId)) return false;
     if (filter === "low" && !(r.margin !== null && r.margin < 15)) return false;
     if (filter === "loss" && !((r.profit ?? 0) < 0)) return false;
     if (!q) return true;
@@ -127,7 +133,8 @@ export default function MarginPage() {
   });
   const fillable = shown.filter((r) => r.cost === null && r.tracked && r.suggestion !== null && r.line);
 
-  const save = async (r: MarginRow, total: number | null, source: OrderCost["source"] = "manual") => {
+  // vendor: undefined keeps the saved «Kimga», null clears it.
+  const save = async (r: MarginRow, total: number | null, source: OrderCost["source"] = "manual", vendor?: { id: string; name: string } | null) => {
     setSaving((s) => new Set(s).add(r.key));
     try {
       // A cost saved under the old line id moves to the order+place key.
@@ -142,6 +149,7 @@ export default function MarginPage() {
           return next;
         });
       } else {
+        const keep = vendor === undefined ? (r.vendorId ? { id: r.vendorId, name: r.vendorName } : null) : vendor;
         const doc: OrderCost = {
           id: r.key,
           order_id: r.order.id,
@@ -149,6 +157,8 @@ export default function MarginPage() {
           unit_cost: r.quantity > 0 ? total / r.quantity : total,
           source,
           product_name: r.line?.product_name || r.name,
+          vendor_id: keep ? keep.id : null,
+          vendor_name: keep ? keep.name : "",
           updated_by: auth.user?.email || "",
           updated_at: new Date().toISOString(),
         };
@@ -170,6 +180,27 @@ export default function MarginPage() {
       });
     }
   };
+
+  // «Kimga» — the supplier this cost is paid to (production_companies).
+  const setVendor = async (r: MarginRow, id: string) => {
+    if (r.cost === null) return;
+    if (id === NEW_VENDOR) {
+      const name = (window.prompt("Yangi ta'minotchi nomi") || "").trim();
+      if (!name) return;
+      try {
+        const created = await insertOne<Omit<ProductionCompany, "id" | "created_at">>("production_companies", {
+          name, city: "", phone: "", telegram: "", is_internal: false, note: "",
+        });
+        setVendors((v) => [...v, { ...created, created_at: new Date().toISOString() }].sort((a, b) => a.name.localeCompare(b.name)));
+        return save(r, r.cost, costs.get(r.key)?.source || "manual", { id: created.id, name: created.name });
+      } catch (e) {
+        return setError(e instanceof Error ? e.message : "Ta'minotchini qo'shib bo'lmadi");
+      }
+    }
+    const v = vendors.find((x) => x.id === id);
+    return save(r, r.cost, costs.get(r.key)?.source || (r.legacyKey && costs.get(r.legacyKey)?.source) || "manual", v ? { id: v.id, name: v.name } : null);
+  };
+  const noVendor = rows.filter((r) => r.cost !== null && !r.vendorId).length;
 
   // Lines written twice by an overlapping save split the order total in two.
   const monthOrderIds = useMemo(() => new Set(rows.map((r) => r.order.id)), [rows]);
@@ -210,6 +241,8 @@ export default function MarginPage() {
               unit_cost: own[i].quantity ? r.cost / Number(own[i].quantity) : r.cost,
               source: costs.get(r.key)?.source || "manual",
               product_name: own[i].product_name,
+              vendor_id: r.vendorId,
+              vendor_name: r.vendorName,
               updated_by: auth.user?.email || "",
               updated_at: new Date().toISOString(),
             } satisfies OrderCost);
@@ -415,6 +448,7 @@ export default function MarginPage() {
                   ["all", `Hammasi (${rows.length})`],
                   ["missing", `Tannarxsiz (${summary.missingLines})`],
                   ["costed", `Kiritilgan (${summary.costedLines})`],
+                  ...(noVendor || filter === "novendor" ? ([["novendor", `Kimga yo'q (${noVendor})`]] as [Filter, string][]) : []),
                   ["low", `Past marja <15% (${summary.lowMargin})`],
                   ...(summary.loss ? ([["loss", `Zarar (${summary.loss})`]] as [Filter, string][]) : []),
                 ] as [Filter, string][]
@@ -549,6 +583,7 @@ export default function MarginPage() {
                     <th className="table-th text-right">Summa</th>
                     <th className="table-th text-right">Tannarx (dona)</th>
                     <th className="table-th text-right">Tannarx jami</th>
+                    <th className="table-th">Kimga</th>
                     <th className="table-th text-right">Foyda</th>
                     <th className="table-th text-right">Marja</th>
                   </tr>
@@ -558,7 +593,7 @@ export default function MarginPage() {
                     const head =
                       r.order.id !== lastOrder ? (
                         <tr key={`h-${r.order.id}`} className="bg-ink-50/70">
-                          <td colSpan={8} className="px-4 py-2 text-xs font-bold text-ink-700">
+                          <td colSpan={9} className="px-4 py-2 text-xs font-bold text-ink-700">
                             <Link to={`/orders/${r.order.id}`} className="hover:text-brand-700">
                               {r.order.order_number || "Buyurtma"}
                             </Link>{" "}
@@ -618,6 +653,15 @@ export default function MarginPage() {
                         </td>
                         <td className="table-td text-right">
                           <CostInput value={r.cost} busy={saving.has(r.key)} onSave={(v) => save(r, v)} label={`${r.name} tannarxi (jami)`} wide />
+                        </td>
+                        <td className="table-td">
+                          <VendorSelect
+                            row={r}
+                            vendors={vendors}
+                            busy={saving.has(r.key)}
+                            canCreate={auth.isAdmin}
+                            onPick={(id) => void setVendor(r, id)}
+                          />
                         </td>
                         <td className={`table-td text-right font-semibold ${r.profit !== null && r.profit < 0 ? "text-rose-600" : "text-ink-800"}`}>{num(r.profit === null ? null : Math.round(r.profit))}</td>
                         <td className="table-td text-right">
@@ -723,9 +767,36 @@ function FooterRow({ rows }: { rows: MarginRow[] }) {
       <td className="table-td text-right">{num(Math.round(s.revenue))}</td>
       <td className="table-td" />
       <td className="table-td text-right">{num(Math.round(s.cost))}</td>
+      <td className="table-td" />
       <td className="table-td text-right">{num(Math.round(s.profit))}</td>
       <td className="table-td text-right">{s.margin === null ? "—" : `${s.margin.toFixed(1)}%`}</td>
     </tr>
+  );
+}
+
+// «Kimga»: who the cost is paid to. Needs a cost first.
+function VendorSelect({ row, vendors, busy, canCreate, onPick }: { row: MarginRow; vendors: ProductionCompany[]; busy: boolean; canCreate: boolean; onPick: (id: string) => void }) {
+  if (row.cost === null) return <span className="text-[11px] text-ink-400">avval tannarx</span>;
+  const known = !row.vendorId || vendors.some((v) => v.id === row.vendorId);
+  return (
+    <select
+      aria-label={`${row.name} — kimga`}
+      className={`w-44 rounded-lg border px-2 py-1 text-xs font-semibold outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 ${
+        row.vendorId ? "border-ink-200 bg-white text-ink-800" : "border-amber-300 bg-amber-50/60 text-amber-800"
+      } ${busy ? "opacity-60" : ""}`}
+      value={row.vendorId || ""}
+      disabled={busy}
+      onChange={(e) => onPick(e.target.value)}
+    >
+      <option value="">Tanlang…</option>
+      {!known && <option value={row.vendorId || ""}>{row.vendorName}</option>}
+      {vendors.map((v) => (
+        <option key={v.id} value={v.id}>
+          {v.name}
+        </option>
+      ))}
+      {canCreate && <option value={NEW_VENDOR}>＋ Yangi ta'minotchi</option>}
+    </select>
   );
 }
 

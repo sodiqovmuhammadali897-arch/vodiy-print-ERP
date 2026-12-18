@@ -1013,6 +1013,25 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   for them (`celebrate.hiddenFromTeam`, `lib/adminOrders.ts`; older rows: no
   manager_id = admin's). An order the owner types for a seller stays visible.
   UI only — celebrations stay readable by staff in the rules.
+- **Tannarx taqsimoti — 2026-12-18** (owner, on Moliya's «Xarajatlar»:
+  «tannarx kimlarga qanchadan bo'lindi bilishimiz kerak»; mockup approved
+  «Boshla»). Real check first (`cost-split.yml`, read only): costs were
+  split only by the line's «Ishlab chiqaruvchi» (Dec 1–18: 137.0 mln —
+  Vodiy Print 88.7 / Kans Print 35.4 / Boshqa 12.9); nothing tied a cost to
+  the 9 suppliers in `production_companies`; «Ta'minotchiga to'lov» expenses
+  exist only for September (7 suppliers, 42.2 mln). Built:
+  - Marja → column «Kimga» (`VendorSelect`; needs a cost first; «＋ Yangi
+    ta'minotchi» for admins) → `order_costs.vendor_id/vendor_name`
+    (`MarginRow.vendorId/vendorName`; a cost re-save keeps it); filter
+    «Kimga yo'q»; `/margin?m=YYYY-MM&f=novendor` opens it.
+  - Moliya → «Tannarx taqsimoti» (`finance/CostSplitPanel.tsx`, logic
+    `src/lib/costSplit.ts`), above «Xarajatlar», admin (canViewMargin) only:
+    the period's costed lines by Kimga / Ishlab chiqaruvchi / Mahsulot
+    (category) / Menejer; tiles; bars; a row opens its lines (VP link);
+    Kimga tab adds the period's «Ta'minotchiga to'lov» per supplier
+    (To'landi, Qarzimiz = cost − paid, «+N oldindan» when paid more) and the
+    «Belgilanmagan» warning with the link to Marja; CSV.
+  - Older costs have no «Kimga» — they sit in «Belgilanmagan» until filled.
 - **No «kechikdi» on finished orders — 2026-12-18** (owner, a column of
   «89 kun kechikdi» on delivered/closed orders: «tayyorga olsa ham doim
   kechikdi deb turadi»): `orderConstants.deadlineDone` (ready,
