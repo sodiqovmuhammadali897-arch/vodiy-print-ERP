@@ -1,0 +1,72 @@
+name: Cost split by producer (read only)
+
+# Run by hand: per month (order date, from 2026-09), how the typed cost
+# (order_costs) splits over the line's production company — the order's
+# company when the line has none — plus what was billed / paid to each
+# supplier (supplier_invoices, «Ta'minotchi» expenses). Company names and
+# sums only, no customer data. Reads only.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  split:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cost by producer
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          command_timeout: 5m
+          script: |
+            cat > /tmp/vp-split.js <<'JS'
+            const admin = require("/opt/meta-webhook/node_modules/firebase-admin");
+            admin.initializeApp({ credential: admin.credential.cert(require("/opt/meta-webhook/service-account.json")) });
+            const db = admin.firestore();
+            const all = async (c) => (await db.collection(c).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+            const mln = (n) => (Math.round(n / 1e5) / 10).toFixed(1);
+            (async () => {
+              const [orders, lines, costs, companies, invoices, expenses] = await Promise.all(
+                ["orders", "order_products", "order_costs", "production_companies", "supplier_invoices", "expenses"].map((c) => all(c).catch(() => [])));
+              const live = new Map(orders.filter((o) => o.status !== "cancelled" && !o.is_draft).map((o) => [o.id, o]));
+              const byOrder = new Map();
+              for (const l of lines) { const a = byOrder.get(l.order_id) || []; a.push(l); byOrder.set(l.order_id, a); }
+              for (const a of byOrder.values()) a.sort((x, y) => (x.position || 0) - (y.position || 0));
+              const byId = new Map(lines.map((l) => [l.id, l]));
+              console.log(`companies=${companies.length} (internal ${companies.filter((c) => c.is_internal).length}) names: ${companies.map((c) => c.name + (c.is_internal ? "*" : "")).join(", ")}`);
+              const months = {};
+              for (const c of costs) {
+                const m1 = String(c.id).match(/^(.+)_L(\d+)$/);
+                const oid = c.order_id || (m1 ? m1[1] : String(c.id).replace(/^order_/, ""));
+                const o = live.get(oid); if (!o) continue;
+                const month = String(o.order_date || o.created_at || "").slice(0, 7);
+                if (month < "2026-09") continue;
+                let line = byId.get(c.id) || null;
+                if (!line && m1) line = (byOrder.get(oid) || [])[Number(m1[2])] || null;
+                const lineCo = String(line?.production_company || "").trim();
+                const orderCo = String(o.production_company || "").trim();
+                const co = lineCo || orderCo || "(bo'sh)";
+                const src = lineCo ? "line" : orderCo ? "order" : "none";
+                const r = (months[month] = months[month] || { total: 0, n: 0, src: { line: 0, order: 0, none: 0 }, srcSum: { line: 0, order: 0, none: 0 }, co: {} });
+                const v = Number(c.total_cost || 0);
+                r.total += v; r.n++; r.src[src]++; r.srcSum[src] += v;
+                const x = (r.co[co] = r.co[co] || { sum: 0, n: 0, orders: new Set() });
+                x.sum += v; x.n++; x.orders.add(oid);
+              }
+              for (const m of Object.keys(months).sort()) {
+                const r = months[m];
+                console.log(`\n== ${m}: cost ${mln(r.total)} mln on ${r.n} lines | company from line ${r.src.line} (${mln(r.srcSum.line)}), from order ${r.src.order} (${mln(r.srcSum.order)}), none ${r.src.none} (${mln(r.srcSum.none)})`);
+                for (const [name, x] of Object.entries(r.co).sort((a, b) => b[1].sum - a[1].sum))
+                  console.log(`  ${name.padEnd(28)} ${mln(x.sum).padStart(6)} mln  ${String(Math.round((x.sum / r.total) * 100)).padStart(3)}%  lines ${x.n} orders ${x.orders.size}`);
+              }
+              const pay = {}, bill = {};
+              for (const e of expenses) if (e.vendor_id || e.vendor_name) { const k = `${String(e.date || "").slice(0, 7)} ${e.vendor_name || e.vendor_id}`; pay[k] = (pay[k] || 0) + Number(e.amount || 0); }
+              for (const i of invoices) { const k = `${String(i.date || "").slice(0, 7)} ${i.vendor_name || i.vendor_id}`; bill[k] = (bill[k] || 0) + Number(i.amount || 0); }
+              console.log(`\n== supplier invoices (${invoices.length}) by month+vendor:`); for (const k of Object.keys(bill).sort()) console.log(`  ${k} ${mln(bill[k])} mln`);
+              console.log(`== vendor expenses by month+vendor:`); for (const k of Object.keys(pay).sort()) console.log(`  ${k} ${mln(pay[k])} mln`);
+              process.exit(0);
+            })().catch((e) => { console.error(e.message); process.exit(1); });
+            JS
+            node /tmp/vp-split.js; rm -f /tmp/vp-split.js
