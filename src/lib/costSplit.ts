@@ -22,6 +22,10 @@ export type SplitGroup = {
   key: string; // vendor id / name; UNSET when not filled in
   name: string;
   cost: number;
+  revenue: number; // what these costed lines sold for (their share of the order total)
+  profit: number; // revenue − cost
+  margin: number | null; // % of revenue
+  profitShare: number; // % of the period's profit
   share: number; // % of the period's cost
   lines: MarginRow[];
   orders: number;
@@ -31,6 +35,9 @@ export type SplitGroup = {
 
 export type CostSplit = {
   total: number;
+  revenue: number;
+  profit: number;
+  margin: number | null;
   lineCount: number;
   orderCount: number;
   groups: SplitGroup[];
@@ -75,6 +82,8 @@ export function costSplit(
 ): CostSplit {
   const costed = rows.filter((r) => r.cost !== null && (r.cost || 0) > 0);
   const total = costed.reduce((s, r) => s + (r.cost || 0), 0);
+  const revenue = costed.reduce((s, r) => s + r.revenue, 0);
+  const profit = revenue - total;
   const map = new Map<string, { name: string; cost: number; lines: MarginRow[] }>();
   for (const r of costed) {
     const k = keyOf(r, by);
@@ -90,10 +99,15 @@ export function costSplit(
 
   const groups: SplitGroup[] = [...map.entries()].map(([key, g]) => {
     const paid = by === "vendor" && key !== UNSET ? pays.get(key)?.paid || 0 : null;
+    const rev = g.lines.reduce((s, r) => s + r.revenue, 0);
     return {
       key,
       name: g.name,
       cost: g.cost,
+      revenue: rev,
+      profit: rev - g.cost,
+      margin: rev > 0 ? ((rev - g.cost) / rev) * 100 : null,
+      profitShare: profit > 0 ? ((rev - g.cost) / profit) * 100 : 0,
       share: total > 0 ? (g.cost / total) * 100 : 0,
       lines: g.lines.sort((a, b) => (b.cost || 0) - (a.cost || 0)),
       orders: new Set(g.lines.map((r) => r.order.id)).size,
@@ -107,6 +121,9 @@ export function costSplit(
   const paid = [...pays.values()].reduce((s, p) => s + p.paid, 0);
   return {
     total,
+    revenue,
+    profit,
+    margin: revenue > 0 ? (profit / revenue) * 100 : null,
     lineCount: costed.length,
     orderCount: new Set(costed.map((r) => r.order.id)).size,
     groups,

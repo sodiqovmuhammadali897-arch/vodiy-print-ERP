@@ -30,6 +30,10 @@ describe("costSplit", () => {
       ["Belgilanmagan", 200, null, null],
     ]);
     expect(s.debt).toBe(200);
+    expect([s.revenue, s.profit, s.margin]).toEqual([2000, 1000, 50]);
+    const x = s.groups[0];
+    expect([x.revenue, x.profit, Math.round(x.margin!), Math.round(x.profitShare)]).toEqual([1500, 700, 47, 70]);
+    expect(s.groups[1].margin).toBeNull();
     expect(s.unset).toEqual({ cost: 200, lines: 1, orders: 1 });
     expect(s.groups[0].orders).toBe(2);
   });

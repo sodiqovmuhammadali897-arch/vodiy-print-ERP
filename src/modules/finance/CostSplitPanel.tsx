@@ -16,6 +16,9 @@ type Props = {
 
 const dm = (d: string) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}` : "");
 const pct = (n: number) => `${n < 1 && n > 0 ? "<1" : Math.round(n)}%`;
+const marginText = (m: number | null) => (m === null ? "—" : `${m.toFixed(1)}%`);
+const marginChip = (m: number | null) =>
+  m === null ? "text-ink-400" : m < 15 ? "bg-rose-50 text-rose-700" : m < 25 ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700";
 
 // Moliya → «Tannarx taqsimoti»: who the period's typed cost goes to.
 export default function CostSplitPanel({ rows, expenses, range }: Props) {
@@ -28,7 +31,6 @@ export default function CostSplitPanel({ rows, expenses, range }: Props) {
   }, []);
   const names = useMemo(() => new Map(vendors.map((v) => [v.id, v.name])), [vendors]);
   const split = useMemo(() => costSplit(rows, by, expenses, names), [rows, by, expenses, names]);
-  const max = Math.max(1, ...split.groups.map((g) => g.cost));
   const isVendor = by === "vendor";
   const month = range.from.slice(0, 7);
   const fillLink = `/margin?m=${month}&f=novendor`;
@@ -36,7 +38,7 @@ export default function CostSplitPanel({ rows, expenses, range }: Props) {
   const exportRows = () =>
     exportCsv(
       `tannarx-taqsimoti-${range.from}_${range.to}`,
-      ["Guruh", "Sana", "Buyurtma", "Menejer", "Mahsulot", "Soni", "Tannarx", "Kimga", "Ishlab chiqaruvchi"],
+      ["Guruh", "Sana", "Buyurtma", "Menejer", "Mahsulot", "Soni", "Sotuv", "Tannarx", "Foyda", "Marja %", "Kimga", "Ishlab chiqaruvchi"],
       split.groups.flatMap((g) =>
         g.lines.map((r) => [
           g.name,
@@ -45,7 +47,10 @@ export default function CostSplitPanel({ rows, expenses, range }: Props) {
           r.order.manager_name || "",
           r.name,
           r.quantity,
+          Math.round(r.revenue),
           Math.round(r.cost || 0),
+          Math.round(r.revenue - (r.cost || 0)),
+          r.margin === null ? "" : Math.round(r.margin * 10) / 10,
           r.vendorName || "",
           r.line?.production_company || "",
         ]),
@@ -77,25 +82,24 @@ export default function CostSplitPanel({ rows, expenses, range }: Props) {
         </div>
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile value={formatMoneyShort(split.total)} label={`Jami tannarx · ${split.lineCount} qator`} />
-        {isVendor ? (
-          <>
-            <Tile
-              value={formatMoneyShort(split.linked)}
-              label={`Ta'minotchiga bog'langan · ${split.total ? Math.round((split.linked / split.total) * 100) : 0}%`}
-            />
-            <Tile value={formatMoneyShort(split.paid)} label="To'langan (Ta'minotchiga to'lov)" tone="emerald" />
-            <Tile value={formatMoneyShort(split.debt)} label="Ta'minotchilarga qarzimiz" tone={split.debt > 0 ? "rose" : undefined} />
-          </>
-        ) : (
-          <>
-            <Tile value={String(split.groups.filter((g) => g.key !== UNSET).length)} label="Guruhlar" />
-            <Tile value={String(split.orderCount)} label="Buyurtma" />
-            <Tile value={formatMoneyShort(split.unset.cost)} label={split.groups.find((g) => g.key === UNSET)?.name || "Belgilanmagan"} tone={split.unset.cost ? "amber" : undefined} />
-          </>
-        )}
+      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Tile value={formatMoneyShort(split.revenue)} label={`Sotuv (tannarxi yozilgan ${split.lineCount} qator)`} />
+        <Tile value={formatMoneyShort(split.total)} label="Tannarx" />
+        <Tile value={formatMoneyShort(split.profit)} label="Yalpi foyda" tone={split.profit >= 0 ? "emerald" : "rose"} />
+        <Tile value={marginText(split.margin)} label="O'rtacha marja" />
       </div>
+      {isVendor && (
+        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Tile
+            small
+            value={formatMoneyShort(split.linked)}
+            label={`Ta'minotchiga bog'langan tannarx · ${split.total ? Math.round((split.linked / split.total) * 100) : 0}%`}
+          />
+          <Tile small value={formatMoneyShort(split.paid)} label="To'langan (Ta'minotchiga to'lov)" tone="emerald" />
+          <Tile small value={formatMoneyShort(split.debt)} label="Ta'minotchilarga qarzimiz" tone={split.debt > 0 ? "rose" : undefined} />
+        </div>
+      )}
+      {!isVendor && <div className="mb-1" />}
 
       {split.groups.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-10 text-sm text-ink-500">
@@ -111,9 +115,12 @@ export default function CostSplitPanel({ rows, expenses, range }: Props) {
             <thead className="bg-ink-50/60">
               <tr>
                 <th className="table-th">{SPLIT_TABS.find((t) => t.key === by)?.label.split(" (")[0]}</th>
-                <th className="table-th hidden md:table-cell">Ulushi</th>
+                <th className={`table-th hidden ${isVendor ? "2xl:table-cell" : "xl:table-cell"}`}>Tannarx + foyda</th>
+                <th className="table-th text-right">Sotuv</th>
                 <th className="table-th text-right">Tannarx</th>
-                <th className="table-th text-right">%</th>
+                <th className="table-th text-right">Foyda</th>
+                <th className="table-th text-right">Marja</th>
+                <th className="table-th text-right" title="Shu davrdagi umumiy yalpi foydadan ulushi">Foyda ulushi</th>
                 <th className="table-th text-right">Buyurtma</th>
                 {isVendor && <th className="table-th text-right">To'landi</th>}
                 {isVendor && <th className="table-th text-right">Qarzimiz</th>}
@@ -133,13 +140,19 @@ export default function CostSplitPanel({ rows, expenses, range }: Props) {
                           {g.name}
                         </span>
                       </td>
-                      <td className="table-td hidden md:table-cell">
-                        <div className="h-2 w-48 overflow-hidden rounded-full bg-ink-100">
-                          <div className={`h-full rounded-full ${unset ? "bg-amber-400" : "bg-brand-600"}`} style={{ width: `${(g.cost / max) * 100}%` }} />
-                        </div>
+                      <td className={`table-td hidden ${isVendor ? "2xl:table-cell" : "xl:table-cell"}`}>
+                        <SplitBar cost={g.cost} revenue={g.revenue} />
                       </td>
-                      <td className="table-td whitespace-nowrap text-right font-semibold text-ink-900">{formatMoneyShort(g.cost)}</td>
-                      <td className="table-td text-right text-ink-600">{pct(g.share)}</td>
+                      <td className="table-td whitespace-nowrap text-right font-semibold text-ink-900">{formatMoneyShort(g.revenue)}</td>
+                      <td className="table-td whitespace-nowrap text-right text-ink-700">
+                        {formatMoneyShort(g.cost)}
+                        <div className="text-[11px] text-ink-400">{pct(g.share)} tannarxning</div>
+                      </td>
+                      <td className={`table-td whitespace-nowrap text-right font-semibold ${g.profit < 0 ? "text-rose-600" : "text-emerald-600"}`}>{formatMoneyShort(g.profit)}</td>
+                      <td className="table-td text-right">
+                        <span className={`rounded-lg px-2 py-0.5 text-xs font-bold ${marginChip(g.margin)}`}>{marginText(g.margin)}</span>
+                      </td>
+                      <td className="table-td text-right text-ink-600">{g.revenue > 0 ? pct(Math.max(0, g.profitShare)) : "—"}</td>
                       <td className="table-td text-right text-ink-600">{g.orders}</td>
                       {isVendor && <td className="table-td whitespace-nowrap text-right text-ink-700">{g.paid === null ? "—" : formatMoneyShort(g.paid)}</td>}
                       {isVendor && (
@@ -155,7 +168,7 @@ export default function CostSplitPanel({ rows, expenses, range }: Props) {
                     </tr>
                     {expanded && (
                       <tr>
-                        <td colSpan={isVendor ? 7 : 5} className="bg-ink-50/40 px-4 py-3">
+                        <td colSpan={isVendor ? 10 : 8} className="bg-ink-50/40 px-4 py-3">
                           {g.lines.length === 0 ? (
                             <div className="text-xs text-ink-500">Bu davrda tannarx yozilmagan — faqat to'lov bor.</div>
                           ) : (
@@ -165,7 +178,10 @@ export default function CostSplitPanel({ rows, expenses, range }: Props) {
                                   <th className="py-1 pr-3 font-semibold">Buyurtma</th>
                                   <th className="py-1 pr-3 font-semibold">Mahsulot</th>
                                   <th className="py-1 pr-3 text-right font-semibold">Soni</th>
+                                  <th className="py-1 pr-3 text-right font-semibold">Sotuv</th>
                                   <th className="py-1 pr-3 text-right font-semibold">Tannarx</th>
+                                  <th className="py-1 pr-3 text-right font-semibold">Foyda</th>
+                                  <th className="py-1 pr-3 text-right font-semibold">Marja</th>
                                   <th className="py-1 pr-3 font-semibold">{isVendor ? "Ishlab chiqaruvchi" : "Kimga"}</th>
                                   <th className="py-1 font-semibold">Menejer</th>
                                 </tr>
@@ -181,7 +197,12 @@ export default function CostSplitPanel({ rows, expenses, range }: Props) {
                                     </td>
                                     <td className="py-1.5 pr-3 text-ink-700">{r.name}</td>
                                     <td className="py-1.5 pr-3 text-right">{r.quantity.toLocaleString("ru-RU")}</td>
-                                    <td className="py-1.5 pr-3 whitespace-nowrap text-right font-semibold">{formatMoney(Math.round(r.cost || 0))}</td>
+                                    <td className="py-1.5 pr-3 whitespace-nowrap text-right">{formatMoney(Math.round(r.revenue))}</td>
+                                    <td className="py-1.5 pr-3 whitespace-nowrap text-right">{formatMoney(Math.round(r.cost || 0))}</td>
+                                    <td className={`py-1.5 pr-3 whitespace-nowrap text-right font-semibold ${(r.profit ?? 0) < 0 ? "text-rose-600" : "text-emerald-600"}`}>
+                                      {formatMoney(Math.round(r.profit ?? 0))}
+                                    </td>
+                                    <td className="py-1.5 pr-3 text-right">{marginText(r.margin)}</td>
                                     <td className={`py-1.5 pr-3 ${(isVendor ? r.line?.production_company : r.vendorName) ? "text-ink-600" : "text-amber-700"}`}>
                                       {(isVendor ? r.line?.production_company : r.vendorName) || "—"}
                                     </td>
@@ -213,7 +234,7 @@ export default function CostSplitPanel({ rows, expenses, range }: Props) {
       )}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-500">
         <span>
-          Qatorni bossangiz — o'sha guruhning buyurtmalari ochiladi.
+          Sotuv — buyurtma summasining shu mahsulotga to'g'ri keladigan qismi (chegirmadan keyin). Foyda = sotuv − tannarx. Qatorni bossangiz — buyurtmalari ochiladi.
           {isVendor && " «To'landi» — shu davrdagi «Ta'minotchiga to'lov» xarajatlari."}
         </span>
         {split.lineCount > 0 && (
@@ -226,11 +247,23 @@ export default function CostSplitPanel({ rows, expenses, range }: Props) {
   );
 }
 
-function Tile({ value, label, tone }: { value: string; label: string; tone?: "emerald" | "rose" | "amber" }) {
+// Grey = cost, green = profit; together they are the sale.
+function SplitBar({ cost, revenue }: { cost: number; revenue: number }) {
+  if (revenue <= 0) return <div className="h-2.5 w-40 rounded-full bg-ink-100" />;
+  const c = Math.min(100, (cost / revenue) * 100);
+  return (
+    <div className="flex h-2.5 w-40 overflow-hidden rounded-full bg-ink-100" title={`Tannarx ${Math.round(c)}% · foyda ${Math.round(100 - c)}%`}>
+      <div className="h-full bg-ink-300 dark:bg-ink-500" style={{ width: `${c}%` }} />
+      <div className="h-full bg-emerald-500" style={{ width: `${100 - c}%` }} />
+    </div>
+  );
+}
+
+function Tile({ value, label, tone, small }: { value: string; label: string; tone?: "emerald" | "rose" | "amber"; small?: boolean }) {
   const color = tone === "emerald" ? "text-emerald-600" : tone === "rose" ? "text-rose-600" : tone === "amber" ? "text-amber-600" : "text-ink-900";
   return (
     <div className="rounded-xl border border-ink-100 px-4 py-3">
-      <div className={`font-display text-xl font-bold ${color}`}>{value}</div>
+      <div className={`font-display ${small ? "text-base" : "text-xl"} font-bold ${color}`}>{value}</div>
       <div className="text-xs text-ink-500">{label}</div>
     </div>
   );

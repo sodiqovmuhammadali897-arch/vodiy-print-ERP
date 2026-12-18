@@ -1032,6 +1032,14 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
     (To'landi, Qarzimiz = cost − paid, «+N oldindan» when paid more) and the
     «Belgilanmagan» warning with the link to Marja; CSV.
   - Older costs have no «Kimga» — they sit in «Belgilanmagan» until filled.
+  - **Profit per group (2026-12-18**, owner: «kans printdan … nech pul foyda
+    oldik»; mockup approved «Boshla»): every tab also shows Sotuv (the costed
+    lines' share of the order total, after discount), Foyda = sotuv −
+    tannarx, Marja %, Foyda ulushi, a cost|profit bar, tiles Sotuv / Tannarx /
+    Yalpi foyda / O'rtacha marja; expanded lines show sotuv/tannarx/foyda/
+    marja; CSV too. Real Dec 1–18: Vodiy Print 149.1 → 59.0 (39.5%), Kans
+    Print 56.9 → 21.6 (37.9%), Boshqa 19.9 → 6.9 (34.9%); every Sep–Dec line
+    has a cost (`cost-split.yml` «PROFIT» block).
 - **No «kechikdi» on finished orders — 2026-12-18** (owner, a column of
   «89 kun kechikdi» on delivered/closed orders: «tayyorga olsa ham doim
   kechikdi deb turadi»): `orderConstants.deadlineDone` (ready,
