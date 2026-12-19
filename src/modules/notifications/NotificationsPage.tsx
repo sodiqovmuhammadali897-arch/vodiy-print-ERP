@@ -3,6 +3,7 @@ import { Bell, BellOff, Loader, Send } from "lucide-react";
 import { useAuth } from "../../lib/AuthContext";
 import { subscribeOne, upsertOne } from "../../lib/firestoreDb";
 import { setAdminOrdersPublic, useAdminOrdersPublic } from "../../lib/adminOrders";
+import MoveBreakSettingsCard from "./MoveBreakSettings";
 import {
   disablePush,
   enablePush,
@@ -178,6 +179,7 @@ export default function NotificationsPage() {
           {teamMsg && <p className="py-3 text-sm text-red-600">{teamMsg}</p>}
         </div>
       )}
+      {owner && <MoveBreakSettingsCard me={email} />}
       <p className="px-1 text-xs text-ink-500">
         Telegram xabarlari ham kelaveradi. Tanlov hamma qurilmalaringiz uchun bir xil; yoqish esa har bir telefonda alohida.
       </p>

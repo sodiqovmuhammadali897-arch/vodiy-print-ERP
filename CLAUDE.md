@@ -1040,6 +1040,22 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
     marja; CSV too. Real Dec 1–18: Vodiy Print 149.1 → 59.0 (39.5%), Kans
     Print 56.9 → 21.6 (37.9%), Boshqa 19.9 → 6.9 (34.9%); every Sep–Dec line
     has a cost (`cost-split.yml` «PROFIT» block).
+- **Harakat vaqti — 2026-12-19** (owner: «uzoq o'tirish chekishdan ham
+  zararli … ish boshlangandan 1 soat o'tib, masalan 9:55 da ekran 5 minut
+  to'liq bloklansin, «Muhammadiyor, harakatlanish vaqti»»; mockup approved
+  «Boshla»). `src/components/MoveBreak.tsx` (in Layout; logic
+  `src/lib/moveBreak.ts`): for the people ticked, at :minute of every
+  working hour the ERP is covered for `duration` minutes (portal, top
+  z-index, keys swallowed): icon, «Ism, Harakatlanish vaqti!», ring timer,
+  4 tips, next time; a toast 1 minute before. Slots (`breakSlots`): ≥ 50 min
+  after the person's workStart, ≥ 1 h of work after, never touching lunch
+  (their schedule from `getWorkSchedule(email)`); not on off days or
+  `holidays`. Time = the server's (HEAD `/` Date header offset), so a wrong
+  computer clock doesn't move it. Settings `crm_settings/main.move_break
+  {enabled, minute 55, duration 5, emails}` — OFF until the owner switches
+  it on in Sozlamalar → Bildirishnomalar «🤸 Harakat vaqti»
+  (`notifications/MoveBreakSettings.tsx`, owner only). Only the ERP tab is
+  covered; calls are not detected (no call-start event).
 - **No «kechikdi» on finished orders — 2026-12-18** (owner, a column of
   «89 kun kechikdi» on delivered/closed orders: «tayyorga olsa ham doim
   kechikdi deb turadi»): `orderConstants.deadlineDone` (ready,

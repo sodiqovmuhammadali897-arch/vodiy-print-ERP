@@ -1,4 +1,5 @@
 import Celebration from "../Celebration";
+import MoveBreak from "../MoveBreak";
 import { Outlet, useLocation, useNavigationType } from "react-router-dom";
 import { Suspense, useLayoutEffect, useRef } from "react";
 import { Loader } from "lucide-react";
@@ -66,6 +67,7 @@ export default function Layout() {
         <OfflineBanner />
         <UpdateBar />
         <Celebration />
+        <MoveBreak />
         <main ref={main} onScroll={remember} className="vt-page flex-1 overflow-y-auto bg-ink-50 pb-[var(--tabbar)]">
           {/* Keyed by the page, so each opened page slides in where the
               browser has no View Transitions. */}

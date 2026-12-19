@@ -369,3 +369,8 @@ html.no-motion .toast-fly { transition: none; }
    tab bar and buttons; Google allows hiding it when the sign-in page says
    the site uses reCAPTCHA (Login.tsx). */
 .grecaptcha-badge { visibility: hidden; }
+
+/* «Harakat vaqti» figure: a gentle wave while the ERP is covered. */
+@keyframes move-wave { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-6px) rotate(-4deg); } }
+.move-wave { animation: move-wave 1.6s ease-in-out infinite; }
+html.no-motion .move-wave { animation: none; }
