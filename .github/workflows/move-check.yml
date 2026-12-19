@@ -1,0 +1,60 @@
+name: Harakat vaqti check (read only)
+
+# Run by hand (2026-12-19, owner: «yoqdim tekshir»): what is saved in
+# crm_settings/main.move_break, who is ticked (staff names), each one's
+# schedule and today's break times (same rule as src/lib/moveBreak.ts), and
+# how many browsers asked the server's clock today (HEAD /?t=… in nginx's
+# log — every open ERP of a ticked person does this once). Counts only.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Settings and schedules
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          command_timeout: 5m
+          script: |
+            cat > /tmp/vp-move.js <<'JS'
+            const admin = require("/opt/meta-webhook/node_modules/firebase-admin");
+            admin.initializeApp({ credential: admin.credential.cert(require("/opt/meta-webhook/service-account.json")) });
+            const db = admin.firestore();
+            const hm = (s, f) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(s || "")); return m ? +m[1] * 60 + +m[2] : f; };
+            const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+            (async () => {
+              const main = (await db.doc("crm_settings/main").get()).data() || {};
+              const mb = main.move_break || null;
+              console.log("== move_break:", mb ? JSON.stringify({ enabled: mb.enabled, minute: mb.minute, duration: mb.duration, people: (mb.emails || []).length, updated_at: mb.updated_at }) : "SAQLANMAGAN");
+              if (!mb) return process.exit(0);
+              const minute = Number.isInteger(+mb.minute) ? +mb.minute : 55, dur = +mb.duration || 5;
+              const general = (await db.doc("work_schedules/default").get()).data() || {};
+              const local = new Date(Date.now() + 5 * 3600e3);
+              const today = local.toISOString().slice(0, 10), dow = local.getUTCDay();
+              const hol = (await db.collection("holidays").where("date", "==", today).get()).size;
+              console.log(`== today ${today} (weekday ${dow})${hol ? " BAYRAM" : ""} · now ${hhmm(local.getUTCHours() * 60 + local.getUTCMinutes())} Tashkent`);
+              for (const e of mb.emails || []) {
+                const st = (await db.doc(`staff/${e}`).get()).data();
+                const own = (await db.doc(`work_schedules/${e}`).get()).data() || {};
+                const s = { workStart: "09:00", workEnd: "18:00", breakStart: "13:00", breakEnd: "14:00", weeklyOffDay: 0, ...general, ...Object.fromEntries(Object.entries(own).filter(([, v]) => v !== "" && v != null)) };
+                const off = Array.isArray(s.offDays) && s.offDays.length ? s.offDays : [s.weeklyOffDay ?? 0];
+                const start = hm(s.workStart, 540), end = hm(s.workEnd, 1140), ls = hm(s.breakStart, -1), le = hm(s.breakEnd, -1);
+                const slots = [];
+                for (let h = 0; h < 24; h++) { const a = h * 60 + minute, b = a + dur; if (a < start + 50 || b + 60 > end) continue; if (ls >= 0 && le > ls && a < le && b > ls) continue; slots.push(hhmm(a)); }
+                const offToday = hol || off.includes(dow);
+                console.log(`- ${st ? st.full_name || "(ismsiz)" : "STAFF YO'Q"} · ish ${s.workStart}–${s.workEnd}, tushlik ${s.breakStart}–${s.breakEnd}, dam ${off.join(",")} · ${offToday ? "BUGUN YO'Q (dam/bayram)" : "bugun: " + slots.join(", ")}`);
+              }
+              process.exit(0);
+            })().catch((e) => { console.error(e.message); process.exit(1); });
+            JS
+            node /tmp/vp-move.js; rm -f /tmp/vp-move.js
+            echo "== browsers that asked the clock today (HEAD /?t=):"
+            D=$(TZ=Asia/Tashkent date +%d/%b/%Y)
+            sudo -n cat /var/log/nginx/access.log 2>/dev/null | grep "$D" | grep -c '"HEAD /?t=' || true
+            echo "== distinct sources today (count only):"
+            sudo -n cat /var/log/nginx/access.log 2>/dev/null | grep "$D" | grep '"HEAD /?t=' | awk '{print $1}' | sort -u | wc -l
