@@ -9,8 +9,17 @@ export default function MoveBreakSettingsCard({ me }: { me: string }) {
   const [s, setS] = useState<MoveBreakSettings>(MOVE_DEFAULTS);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [msg, setMsg] = useState("");
+  const [draft, setDraft] = useState(String(MOVE_DEFAULTS.duration));
 
-  useEffect(() => subscribeOne<{ move_break?: Partial<MoveBreakSettings> }>("crm_settings", "main", (d) => setS(moveSettings(d?.move_break))), []);
+  useEffect(
+    () =>
+      subscribeOne<{ move_break?: Partial<MoveBreakSettings> }>("crm_settings", "main", (d) => {
+        const v = moveSettings(d?.move_break);
+        setS(v);
+        setDraft(String(v.duration));
+      }),
+    [],
+  );
   useEffect(() => {
     void listAll<Staff>("staff").then((rows) => setStaff(rows.sort((a, b) => (a.full_name || a.email).localeCompare(b.full_name || b.email))));
   }, []);
@@ -22,6 +31,14 @@ export default function MoveBreakSettingsCard({ me }: { me: string }) {
     upsertOne("crm_settings", "main", { move_break: { ...next, updated_by: me, updated_at: new Date().toISOString() } }).catch((e) =>
       setMsg(e instanceof Error ? e.message : String(e)),
     );
+  };
+  const commit = () => {
+    const n = Math.round(Number(draft));
+    if (!Number.isFinite(n) || n < 1 || n > 30) {
+      setDraft(String(s.duration));
+      return setMsg("Davomiylik 1 dan 30 daqiqagacha bo'lsin");
+    }
+    if (n !== s.duration) save({ duration: n, minute: 60 - n });
   };
   const toggleEmail = (email: string) => {
     const e = email.toLowerCase();
@@ -37,30 +54,30 @@ export default function MoveBreakSettingsCard({ me }: { me: string }) {
       <div className="py-3">
         <div className="text-sm font-semibold text-ink-900">🤸 Harakat vaqti</div>
         <div className="text-xs text-ink-500">
-          Har ish soatida ERP ekrani {s.duration} daqiqaga yopiladi: «Ism, harakatlanish vaqti!» va taymer. 1 daqiqa oldin ogohlantiradi.
+          Har ish soatida ERP ekrani {s.duration} daqiqaga yumshoq yopiladi: «Ism, harakatlanish vaqti!», taymer va ovoz (boshida, so'nggi 10 soniyada, oxirida). 1 daqiqa oldin ogohlantiradi.
         </div>
       </div>
       <Row label="Yoqilgan">
         <Toggle on={s.enabled} onChange={(v) => save({ enabled: v })} />
       </Row>
-      <Row label="Qachon">
-        <select className="input !w-auto" value={s.minute} onChange={(e) => save({ minute: Number(e.target.value) })}>
-          {[45, 50, 55].map((m) => (
-            <option key={m} value={m}>
-              har soat :{m} da
-            </option>
-          ))}
-        </select>
-      </Row>
       <Row label="Davomiyligi">
-        <select className="input !w-auto" value={s.duration} onChange={(e) => save({ duration: Number(e.target.value) })}>
-          {[3, 5, 7, 10].map((m) => (
-            <option key={m} value={m}>
-              {m} daqiqa
-            </option>
-          ))}
-        </select>
+        <div className="flex items-center gap-2">
+          <input
+            type="number"
+            min={1}
+            max={30}
+            className="input !w-20 text-right"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+          />
+          <span className="text-sm text-ink-600">daqiqa</span>
+        </div>
       </Row>
+      <div className="py-2 text-xs text-ink-500">
+        Har soat <b>:{String(s.minute).padStart(2, "0")}</b> dan <b>:00</b> gacha — tanaffus doim soat boshida tugaydi (masalan, 3 daqiqa → 10:57–11:00).
+      </div>
       <div className="py-3">
         <div className="mb-2 text-sm text-ink-800">Kimlarga</div>
         <div className="flex flex-wrap gap-1.5">

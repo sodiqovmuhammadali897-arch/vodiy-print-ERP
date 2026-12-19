@@ -32,7 +32,7 @@ jobs:
               const mb = main.move_break || null;
               console.log("== move_break:", mb ? JSON.stringify({ enabled: mb.enabled, minute: mb.minute, duration: mb.duration, people: (mb.emails || []).length, updated_at: mb.updated_at }) : "SAQLANMAGAN");
               if (!mb) return process.exit(0);
-              const minute = Number.isInteger(+mb.minute) ? +mb.minute : 55, dur = +mb.duration || 5;
+              const dur = +mb.duration || 5, minute = 60 - dur;
               const general = (await db.doc("work_schedules/default").get()).data() || {};
               const local = new Date(Date.now() + 5 * 3600e3);
               const today = local.toISOString().slice(0, 10), dow = local.getUTCDay();
@@ -45,7 +45,7 @@ jobs:
                 const off = Array.isArray(s.offDays) && s.offDays.length ? s.offDays : [s.weeklyOffDay ?? 0];
                 const start = hm(s.workStart, 540), end = hm(s.workEnd, 1140), ls = hm(s.breakStart, -1), le = hm(s.breakEnd, -1);
                 const slots = [];
-                for (let h = 0; h < 24; h++) { const a = h * 60 + minute, b = a + dur; if (a < start + 50 || b + 60 > end) continue; if (ls >= 0 && le > ls && a < le && b > ls) continue; slots.push(hhmm(a)); }
+                for (let h = 0; h < 24; h++) { const a = h * 60 + minute, b = a + dur; if (b < start + 60 || b + 60 > end) continue; if (ls >= 0 && le > ls && a < le && b > ls) continue; slots.push(hhmm(a)); }
                 const offToday = hol || off.includes(dow);
                 console.log(`- ${st ? st.full_name || "(ismsiz)" : "STAFF YO'Q"} · ish ${s.workStart}–${s.workEnd}, tushlik ${s.breakStart}–${s.breakEnd}, dam ${off.join(",")} · ${offToday ? "BUGUN YO'Q (dam/bayram)" : "bugun: " + slots.join(", ")}`);
               }

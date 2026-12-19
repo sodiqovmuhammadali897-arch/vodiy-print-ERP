@@ -1056,6 +1056,17 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   it on in Sozlamalar → Bildirishnomalar «🤸 Harakat vaqti»
   (`notifications/MoveBreakSettings.tsx`, owner only). Only the ERP tab is
   covered; calls are not detected (no call-start event).
+  **Same day, v2** (owner: «ovoz maqul; ekran yumshoq chiqsin, iPhone
+  stilda 2 soniyada; 3 minutga qo'ysam 10:57–11:00 bo'lsin»): the break
+  always ENDS on the hour — `minute` = 60 − duration (settings card: a free
+  1–30 minute box, no «Qachon»); first break ends ≥ 1 h after workStart.
+  Sounds made by us: `public/harakat-start|tik|tik2|end.mp3` (start chime,
+  a tick each of the last 10 s — higher for the last 3 — and an end chime;
+  a refused autoplay is ignored). Last 10 s the ring and number turn amber.
+  `.move-in` (2 s fade + card rising from scale 0.86 with blur) and
+  `.move-out` (0.7 s) in index.css; off under «no-motion». `move-check.yml`
+  (read only) prints the settings, each person's break times today and how
+  many browsers asked the server clock.
 - **No «kechikdi» on finished orders — 2026-12-18** (owner, a column of
   «89 kun kechikdi» on delivered/closed orders: «tayyorga olsa ham doim
   kechikdi deb turadi»): `orderConstants.deadlineDone` (ready,

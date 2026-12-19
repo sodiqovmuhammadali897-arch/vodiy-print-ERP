@@ -374,3 +374,11 @@ html.no-motion .toast-fly { transition: none; }
 @keyframes move-wave { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-6px) rotate(-4deg); } }
 .move-wave { animation: move-wave 1.6s ease-in-out infinite; }
 html.no-motion .move-wave { animation: none; }
+/* The cover comes in softly over 2 s, like an iPhone sheet; leaves in 0.7 s. */
+@keyframes move-bg-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes move-card-in { 0% { opacity: 0; transform: translateY(28px) scale(0.86); filter: blur(8px); } 60% { opacity: 1; filter: blur(0); } 100% { opacity: 1; transform: none; filter: none; } }
+@keyframes move-out { to { opacity: 0; transform: scale(1.04); } }
+.move-in { animation: move-bg-in 2s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.move-in .move-card { animation: move-card-in 2s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.move-out { animation: move-out 0.7s ease-in both; }
+html.no-motion .move-in, html.no-motion .move-in .move-card, html.no-motion .move-out { animation: none; }

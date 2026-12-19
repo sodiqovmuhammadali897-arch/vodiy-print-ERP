@@ -34,3 +34,18 @@ describe("moveBreak", () => {
     expect(moveSettings({ minute: 99, duration: 0, emails: [" A@B.uz ", ""] } as never)).toEqual({ enabled: false, minute: 55, duration: 5, emails: ["a@b.uz"] });
   });
 });
+
+describe("moveBreak — any length, ends on the hour", () => {
+  it("3 minutes → 10:57–11:00", () => {
+    const t = moveSettings({ enabled: true, duration: 3, minute: 55, emails: ["m@vp.uz"] } as never);
+    expect(t.minute).toBe(57);
+    expect(breakSlots(t, sch).map(hhmm)[1]).toBe("10:57");
+    const b = moveState(Date.parse("2026-12-21T10:58:00+05:00"), t, sch, new Set(), "m@vp.uz");
+    expect([b.phase, b.secondsLeft, b.ends]).toEqual(["break", 120, "11:00"]);
+    expect(moveState(Date.parse("2026-12-21T10:56:30+05:00"), t, sch, new Set(), "m@vp.uz").phase).toBe("warn");
+  });
+  it("30 minutes still keeps lunch free", () => {
+    const t = moveSettings({ enabled: true, duration: 30, emails: [] });
+    expect(breakSlots(t, sch).map(hhmm)).toEqual(["09:30", "10:30", "11:30", "13:30", "14:30", "15:30", "16:30", "17:30"]);
+  });
+});
