@@ -44,6 +44,17 @@ jobs:
               for (const k of Object.keys(pm).sort()) console.log(`  ${k} ${mln(pm[k])} mln`);
               const vc = costs.filter((c) => c.vendor_id);
               console.log(`== order_costs with «Kimga»: ${vc.length} of ${costs.length}`);
+              const orders = new Map((await all("orders")).map((o) => [o.id, o]));
+              const cm = {};
+              for (const c of vc) {
+                const m1 = String(c.id).match(/^(.+)_L(\d+)$/);
+                const oid = c.order_id || (m1 ? m1[1] : String(c.id).replace(/^order_/, ""));
+                const o = orders.get(oid); if (!o || o.status === "cancelled" || o.is_draft) continue;
+                const k = `${String(o.order_date || o.created_at || "").slice(0, 7)} ${byId.get(c.vendor_id)?.name || "(ID topilmadi: " + (c.vendor_name || "?") + ")"}`;
+                const r = (cm[k] = cm[k] || { sum: 0, n: 0 }); r.sum += Number(c.total_cost || 0); r.n++;
+              }
+              console.log("== «Kimga» cost by order month + vendor:");
+              for (const k of Object.keys(cm).sort()) console.log(`  ${k} ${mln(cm[k].sum)} mln (${cm[k].n} qator)`);
               process.exit(0);
             })().catch((e) => { console.error(e.message); process.exit(1); });
             JS
