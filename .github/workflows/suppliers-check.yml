@@ -1,0 +1,50 @@
+name: Suppliers check (read only)
+
+# Run by hand (2026-12-20, owner on Moliya → «Ta'minotchilar hisobi»: «har
+# oyniki chiqib turishi kerak, eski kiritilganlar ham chiqib qolyapti»):
+# every supplier (production_companies) with when it was added, invoices
+# and «Ta'minotchiga to'lov» expenses by month, and payments whose vendor_id
+# points at no supplier any more. Company names and sums only.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Suppliers
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          command_timeout: 5m
+          script: |
+            cat > /tmp/vp-sup.js <<'JS'
+            const admin = require("/opt/meta-webhook/node_modules/firebase-admin");
+            admin.initializeApp({ credential: admin.credential.cert(require("/opt/meta-webhook/service-account.json")) });
+            const db = admin.firestore();
+            const all = async (c) => (await db.collection(c).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+            const mln = (n) => (Math.round(n / 1e5) / 10).toFixed(1);
+            (async () => {
+              const [cos, inv, exp, costs] = await Promise.all(["production_companies", "supplier_invoices", "expenses", "order_costs"].map((c) => all(c).catch(() => [])));
+              const byId = new Map(cos.map((c) => [c.id, c]));
+              console.log(`== production_companies: ${cos.length}`);
+              for (const c of cos.sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || ""))))
+                console.log(`  ${c.name}${c.is_internal ? " (ichki)" : ""} · qo'shilgan ${String(c.created_at || "?").slice(0, 10)}`);
+              console.log(`== supplier_invoices: ${inv.length}`);
+              const im = {};
+              for (const i of inv) { const k = `${String(i.date || "").slice(0, 7)} ${byId.get(i.vendor_id)?.name || "(yo'q: " + (i.vendor_name || "?") + ")"}`; im[k] = (im[k] || 0) + Number(i.amount || 0); }
+              for (const k of Object.keys(im).sort()) console.log(`  ${k} ${mln(im[k])} mln`);
+              const pay = exp.filter((e) => e.vendor_id || e.category === "Ta'minotchiga to'lov");
+              console.log(`== vendor payments (expenses): ${pay.length}`);
+              const pm = {};
+              for (const e of pay) { const known = byId.has(e.vendor_id); const k = `${String(e.date || "").slice(0, 7)} ${known ? byId.get(e.vendor_id).name : "(ID topilmadi: " + (e.vendor_name || "?") + ")"} [${e.category}]`; pm[k] = (pm[k] || 0) + Number(e.amount || 0); }
+              for (const k of Object.keys(pm).sort()) console.log(`  ${k} ${mln(pm[k])} mln`);
+              const vc = costs.filter((c) => c.vendor_id);
+              console.log(`== order_costs with «Kimga»: ${vc.length} of ${costs.length}`);
+              process.exit(0);
+            })().catch((e) => { console.error(e.message); process.exit(1); });
+            JS
+            node /tmp/vp-sup.js; rm -f /tmp/vp-sup.js
