@@ -173,6 +173,12 @@ export default function Finance() {
     () => (showMargin ? buildMarginRows(ordersInRange.filter(isSaleOrder), orderProducts, orderCosts) : []),
     [showMargin, ordersInRange, orderProducts, orderCosts],
   );
+  // Every sale order's lines with their cost — the suppliers' ledger picks
+  // its months itself.
+  const allCostRows = useMemo(
+    () => (showMargin ? buildMarginRows(orders.filter(isSaleOrder), orderProducts, orderCosts) : []),
+    [showMargin, orders, orderProducts, orderCosts],
+  );
   const breakdown = useMemo(() => {
     if (!showMargin) return null;
     return profitBreakdown(summarize(marginRows), expensesInRange);
@@ -311,7 +317,7 @@ export default function Finance() {
         <DebtsPanel orders={orders} customers={customers} loading={loading} />
       </div>
 
-      <SuppliersPanel expenses={expenses} loading={loading} onChanged={load} />
+      <SuppliersPanel expenses={expenses} costRows={allCostRows} loading={loading} onChanged={load} />
     </div>
   );
 }

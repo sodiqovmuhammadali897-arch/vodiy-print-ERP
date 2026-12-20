@@ -1040,6 +1040,25 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
     marja; CSV too. Real Dec 1–18: Vodiy Print 149.1 → 59.0 (39.5%), Kans
     Print 56.9 → 21.6 (37.9%), Boshqa 19.9 → 6.9 (34.9%); every Sep–Dec line
     has a cost (`cost-split.yml` «PROFIT» block).
+- **Ta'minotchilar hisobi, month by month — 2026-12-20** (owner, the
+  panel full of «0 so'm» rows: «har oyniki chiqib turishi kerak, eski
+  kiritilganlar ham chiqib qolyapti»; mockup approved «Boshla»).
+  `suppliers-check.yml` (read only) first: 21 suppliers (9 from Sept, 12
+  added 18–19.12 via Marja «Kimga»), 0 invoices ever, payments Sept 42.2 mln
+  (7) + Dec 49.8 mln (4), 67 of 339 costs with «Kimga» (Dec 139.4 mln).
+  `finance/SuppliersPanel.tsx` (logic `src/lib/supplierLedger.ts`): own
+  month picker ‹ Oy › from `LEDGER_FROM` = 2026-12 (older costs have no
+  «Kimga»; the constant moves it); per supplier Oy boshiga · Tannarx (Marja
+  «Kimga» by the order's sale month + invoices) · To'landi («Ta'minotchiga
+  to'lov» by date) · Qarzimiz (carries to the next month; «Avans» when paid
+  ahead); suppliers with nothing up to the month hidden («Hammasini
+  ko'rsatish»); internal ones left out; a row opens its costs (VP links),
+  invoices and payments; CSV. Costs come from Finance's `allCostRows`
+  (admin only — others see invoices only). Similar names (`similarVendors`:
+  same words, or one name inside the other) → owner's «Birlashtirish»
+  (`lib/vendorMerge.ts`: moves order_costs / expenses / supplier_invoices
+  to the kept one, deletes the other). «Vodiyprint» is a supplier record
+  (0.8 mln) — left as is; marking it internal hides it.
 - **Harakat vaqti — 2026-12-19** (owner: «uzoq o'tirish chekishdan ham
   zararli … ish boshlangandan 1 soat o'tib, masalan 9:55 da ekran 5 minut
   to'liq bloklansin, «Muhammadiyor, harakatlanish vaqti»»; mockup approved
