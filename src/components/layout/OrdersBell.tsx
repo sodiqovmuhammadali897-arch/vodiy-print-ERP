@@ -5,7 +5,7 @@ import { useAuth } from "../../lib/AuthContext";
 import { subscribeSince } from "../../lib/firestoreDb";
 import { bellManagers, bellSince, bellSummary, bellTime, shortSum, todayRows, unseenCount, type BellRow } from "../../lib/orderBell";
 import { firstName, hiddenFromTeam } from "../../lib/celebrate";
-import { useAdminOrdersPublic } from "../../lib/adminOrders";
+import { setAdminOrdersPublic, useAdminOrdersPublic } from "../../lib/adminOrders";
 
 // The top bar's bell: today's orders of every manager, in a panel that grows
 // out of the bell and goes back into it (lib/orderBell.ts, index.css
@@ -37,7 +37,9 @@ export default function OrdersBell() {
   // While «Admin buyurtmalari hammaga» is off the team doesn't see the
   // owner's own sales here (lib/adminOrders.ts); the owner sees all.
   const adminPublic = useAdminOrdersPublic();
-  const hideAdmin = !(isAdmin && !isManagerAccount) && !adminPublic;
+  const owner = isAdmin && !isManagerAccount;
+  const hideAdmin = !owner && !adminPublic;
+  const [teamBusy, setTeamBusy] = useState(false);
   const navigate = useNavigate();
   const [rows, setRows] = useState<BellRow[]>([]);
   const [state, setState] = useState<"closed" | "open" | "closing">("closed");
@@ -127,7 +129,31 @@ export default function OrdersBell() {
       {state !== "closed" && (
         <div className={`bell-panel ${state === "open" ? "bell-open" : "bell-closing"} fixed right-3 top-[68px] z-50 flex max-h-[calc(100vh-84px)] w-[400px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-3xl bg-surface shadow-2xl ring-1 ring-ink-900/5 sm:absolute sm:right-0 sm:top-[calc(100%+8px)]`}>
           <div className="border-b border-ink-100 px-5 pb-3 pt-4">
-            <div className="font-display text-base font-bold text-ink-900">Bugungi buyurtmalar</div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="font-display text-base font-bold text-ink-900">Bugungi buyurtmalar</div>
+              {/* Owner 2026-12-21: «shu joyda admin zakazi ko'rinsin ko'rinmasin pitichka tursin» —
+                  the same switch as Sozlamalar → Bildirishnomalar (crm_settings/main.admin_orders_public). */}
+              {owner && (
+                <label
+                  className="flex cursor-pointer select-none items-center gap-1.5 text-[11px] font-medium text-ink-500"
+                  title={adminPublic ? "O'zingiz olgan buyurtmalar xodimlarga ham ko'rinadi" : "O'zingiz olgan buyurtmalar faqat sizga ko'rinadi"}
+                >
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-brand-600"
+                    checked={adminPublic}
+                    disabled={teamBusy}
+                    onChange={(e) => {
+                      setTeamBusy(true);
+                      setAdminOrdersPublic(e.target.checked, me)
+                        .catch(() => undefined)
+                        .finally(() => setTeamBusy(false));
+                    }}
+                  />
+                  Mening zakazlarim xodimlarga ko'rinsin
+                </label>
+              )}
+            </div>
             <div className="mt-2.5 grid grid-cols-2 gap-2.5">
               <div className="rounded-xl bg-ink-50 px-3 py-2 dark:bg-ink-800/40">
                 <div className="text-[11px] text-ink-500">Buyurtma</div>

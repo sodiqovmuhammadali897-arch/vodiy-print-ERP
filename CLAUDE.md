@@ -1013,6 +1013,10 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   for them (`celebrate.hiddenFromTeam`, `lib/adminOrders.ts`; older rows: no
   manager_id = admin's). An order the owner types for a seller stays visible.
   UI only — celebrations stay readable by staff in the rules.
+  **2026-12-21** (owner: «shu joyda admin zakazi ko'rinsin ko'rinmasin
+  pitichka tursin»): the same switch as a checkbox in the bell panel's
+  header, owner only — «Mening zakazlarim xodimlarga ko'rinsin»
+  (`OrdersBell.tsx` → `setAdminOrdersPublic`).
 - **Tannarx taqsimoti — 2026-12-18** (owner, on Moliya's «Xarajatlar»:
   «tannarx kimlarga qanchadan bo'lindi bilishimiz kerak»; mockup approved
   «Boshla»). Real check first (`cost-split.yml`, read only): costs were
