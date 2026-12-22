@@ -31,7 +31,7 @@ describe("moveBreak", () => {
     expect(moveState(at("09:57:00"), s, null, new Set(), "m@vp.uz").phase).toBe("off");
   });
   it("cleans settings", () => {
-    expect(moveSettings({ minute: 99, duration: 0, emails: [" A@B.uz ", ""] } as never)).toEqual({ enabled: false, minute: 55, duration: 5, emails: ["a@b.uz"] });
+    expect(moveSettings({ minute: 99, duration: 0, emails: [" A@B.uz ", ""] } as never)).toEqual({ enabled: false, minute: 55, duration: 5, emails: ["a@b.uz"], hours: [] });
   });
 });
 
@@ -47,5 +47,28 @@ describe("moveBreak — any length, ends on the hour", () => {
   it("30 minutes still keeps lunch free", () => {
     const t = moveSettings({ enabled: true, duration: 30, emails: [] });
     expect(breakSlots(t, sch).map(hhmm)).toEqual(["09:30", "10:30", "11:30", "13:30", "14:30", "15:30", "16:30", "17:30"]);
+  });
+});
+
+describe("moveBreak — hours picked by the owner", () => {
+  const sch: DaySchedule = { workStart: "09:00", workEnd: "18:00", breakStart: "12:00", breakEnd: "13:00", offDays: [0] };
+  const s = moveSettings({ enabled: true, duration: 3, emails: ["m@vp.uz"], hours: [16, 11, 13, 18, 19, 11, 99] } as never);
+  it("keeps clean, sorted hours", () => {
+    expect(s.hours).toEqual([11, 13, 16, 18, 19]);
+  });
+  it("only the picked hours, inside work time, never on lunch", () => {
+    // 12:57–13:00 is lunch, 18:57–19:00 is after 18:00; 17:57–18:00 is allowed when picked
+    expect(breakSlots(s, sch).map(hhmm)).toEqual(["10:57", "15:57", "17:57"]);
+  });
+  it("no 17:57 unless picked", () => {
+    const t = moveSettings({ enabled: true, duration: 3, emails: ["m@vp.uz"], hours: [11, 15, 17] } as never);
+    expect(breakSlots(t, sch).map(hhmm)).toEqual(["10:57", "14:57", "16:57"]);
+    const at = (hms: string) => Date.parse(`2026-12-22T${hms}+05:00`);
+    expect(moveState(at("17:57:30"), t, sch, new Set(), "m@vp.uz").phase).toBe("off");
+    expect(moveState(at("16:57:30"), t, sch, new Set(), "m@vp.uz").phase).toBe("break");
+  });
+  it("a break must start after work starts", () => {
+    const t = moveSettings({ enabled: true, duration: 5, emails: [], hours: [10, 11] } as never);
+    expect(breakSlots(t, { ...sch, workStart: "10:00" }).map(hhmm)).toEqual(["10:55"]);
   });
 });

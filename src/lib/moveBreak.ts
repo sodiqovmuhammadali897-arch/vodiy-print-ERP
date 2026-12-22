@@ -11,9 +11,16 @@ export type MoveBreakSettings = {
   minute: number; // minute of the hour it starts = 60 − duration (derived)
   duration: number; // minutes, 1–30
   emails: string[]; // who gets it
+  // Owner 2026-12-22: «o'zim qaysi vaqtda bloklanishini qo'yay» (a break at
+  // 17:57 when work ends at 18:00 made no sense). The hours a break ENDS at,
+  // e.g. [11, 15] → 10:57–11:00 and 14:57–15:00. Empty = every working hour.
+  hours: number[];
 };
 
-export const MOVE_DEFAULTS: MoveBreakSettings = { enabled: false, minute: 55, duration: 5, emails: [] };
+export const MOVE_DEFAULTS: MoveBreakSettings = { enabled: false, minute: 55, duration: 5, emails: [], hours: [] };
+
+// The end hours the owner can pick (09:57–10:00 … 19:57–20:00).
+export const MOVE_HOURS = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 
 export function moveSettings(raw: Partial<MoveBreakSettings> | null | undefined): MoveBreakSettings {
   const r = raw || {};
@@ -24,6 +31,9 @@ export function moveSettings(raw: Partial<MoveBreakSettings> | null | undefined)
     minute: 60 - duration,
     duration,
     emails: Array.isArray(r.emails) ? r.emails.map((e) => String(e).trim().toLowerCase()).filter(Boolean) : [],
+    hours: Array.isArray(r.hours)
+      ? [...new Set(r.hours.map(Number).filter((h) => Number.isInteger(h) && h >= 1 && h <= 24))].sort((a, b) => a - b)
+      : [],
   };
 }
 
@@ -42,24 +52,53 @@ const hm = (s: string | undefined, fallback: number) => {
 };
 export const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
-// The day's break starts (minutes of the day). A break ends on the hour, at
-// least an hour after work starts, is followed by at least an hour of work,
-// and never touches lunch. 09:00–19:00, lunch 12–13, 5 min → 9:55, 10:55,
-// 11:55, 13:55 … 17:55.
+// Does a break [a, b) touch the lunch break?
+export function onLunch(a: number, b: number, sch: Pick<DaySchedule, "breakStart" | "breakEnd">): boolean {
+  const ls = sch.breakStart ? hm(sch.breakStart, -1) : -1;
+  const le = sch.breakEnd ? hm(sch.breakEnd, -1) : -1;
+  return ls >= 0 && le > ls && a < le && b > ls;
+}
+
+// The day's break starts (minutes of the day). A break ends on the hour and
+// never touches lunch.
+// - Hours picked by the owner: those, when they fall inside the person's work
+//   time (09:00–18:00 → 17:57–18:00 may be picked, 18:57 never shows).
+// - None picked: at least an hour after work starts and followed by at least
+//   an hour of work. 09:00–19:00, lunch 12–13, 5 min → 9:55, 10:55, 11:55,
+//   13:55 … 17:55.
 export function breakSlots(s: MoveBreakSettings, sch: DaySchedule): number[] {
   const start = hm(sch.workStart, 9 * 60);
   const end = hm(sch.workEnd, 19 * 60);
-  const ls = sch.breakStart ? hm(sch.breakStart, -1) : -1;
-  const le = sch.breakEnd ? hm(sch.breakEnd, -1) : -1;
   const out: number[] = [];
+  const picked = s.hours && s.hours.length > 0;
   for (let h = 0; h < 24; h++) {
     const a = h * 60 + s.minute;
     const b = a + s.duration;
-    if (b < start + 60 || b + 60 > end) continue;
-    if (ls >= 0 && le > ls && a < le && b > ls) continue;
+    if (picked) {
+      if (!s.hours.includes(b / 60) || a < start || b > end) continue;
+    } else if (b < start + 60 || b + 60 > end) continue;
+    if (onLunch(a, b, sch)) continue;
     out.push(a);
   }
   return out;
+}
+
+// A work schedule (Davomat) → the fields breakSlots needs.
+export function daySchedule(w: {
+  workStart: string;
+  workEnd: string;
+  breakStart?: string;
+  breakEnd?: string;
+  offDays?: number[];
+  weeklyOffDay?: number;
+}): DaySchedule {
+  return {
+    workStart: w.workStart,
+    workEnd: w.workEnd,
+    breakStart: w.breakStart,
+    breakEnd: w.breakEnd,
+    offDays: w.offDays && w.offDays.length ? w.offDays : [w.weeklyOffDay ?? 0],
+  };
 }
 
 export type MoveState = {

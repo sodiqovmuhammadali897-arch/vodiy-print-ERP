@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useAuth } from "../lib/AuthContext";
 import { listAll, subscribeOne } from "../lib/firestoreDb";
 import { getWorkSchedule } from "../services/attendanceService";
-import { clockText, firstName, moveSettings, moveState, MOVE_TIPS, type DaySchedule, type MoveBreakSettings } from "../lib/moveBreak";
+import { clockText, daySchedule, firstName, moveSettings, moveState, MOVE_TIPS, type DaySchedule, type MoveBreakSettings } from "../lib/moveBreak";
 import type { Holiday } from "../lib/types";
 
 // «Harakat vaqti»: at :55 of every working hour the ERP is covered for a few
@@ -54,16 +54,7 @@ export default function MoveBreak() {
     let alive = true;
     void serverOffset().then((o) => alive && setOffset(o));
     void getWorkSchedule(email)
-      .then((w) =>
-        alive &&
-        setSch({
-          workStart: w.workStart,
-          workEnd: w.workEnd,
-          breakStart: w.breakStart,
-          breakEnd: w.breakEnd,
-          offDays: w.offDays && w.offDays.length ? w.offDays : [w.weeklyOffDay ?? 0],
-        }),
-      )
+      .then((w) => alive && setSch(daySchedule(w)))
       .catch(() => alive && setSch({ workStart: "09:00", workEnd: "19:00", breakStart: "12:00", breakEnd: "13:00", offDays: [0] }));
     void listAll<Holiday>("holidays")
       .then((h) => alive && setHolidays(new Set(h.map((x) => String(x.date || "").slice(0, 10)))))
