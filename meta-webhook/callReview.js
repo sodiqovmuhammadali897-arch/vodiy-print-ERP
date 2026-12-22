@@ -1,6 +1,6 @@
 // AI ROP — a sales head's review of recorded calls. A call's recording
-// (the link Mois Zvonki puts on the amoCRM call, amo_calls.record) is
-// turned into text (OpenAI), then Claude
+// (the Mois Zvonki link on the ERP's `calls` row, recording_url) is
+// turned into text (Gemini), then Claude
 // scores it against the Darslik call order: Kontakt → Ramka → Ehtiyoj
 // (SPIN) → Tavsiya → Narx va muddat → E'tiroz → Yopish → Keyingi qadam,
 // and says what was missing and one thing to do better. Results go to
@@ -21,8 +21,22 @@ const STEPS = [
 const MIN_SEC = 90;
 const DAY = 86400000;
 
-// Which calls to review, from amoCRM (amo_calls, where each call already
-// has its manager and Mois Zvonki's recording link): answered, with a
+// ERP `calls` rows → the shape pickCalls takes. Talk time is answer → end
+// (the duration field counts ringing too); contacts' calls (office, staff,
+// suppliers) are not sales calls. `staffName` = Map(email → full name).
+function erpCalls(rows, staffName = new Map()) {
+  return (rows || [])
+    .filter((c) => c.answered && !c.contact)
+    .map((c) => {
+      const a = Date.parse(c.answer_time || "");
+      const e = Date.parse(c.end_time || "");
+      const talk = Number.isFinite(a) && Number.isFinite(e) && e > a ? Math.round((e - a) / 1000) : Number(c.duration_seconds || 0);
+      const email = String(c.staff_email || "").toLowerCase();
+      return { id: c.id, record: c.recording_url || "", duration: talk, manager: staffName.get(email) || "", at: c.start_time || c.created_at || "", dir: c.direction || "", staff_email: email, lead_id: c.lead_id || null };
+    });
+}
+
+// Which calls to review: answered, with a
 // recording, 90+ s, from the last `days` days, not reviewed yet; taken in
 // turn per manager so each gets some, newest first. Calls with no manager
 // only fill what is left.
@@ -85,6 +99,7 @@ const SYSTEM = [
   "Qoidalar: faqat matnda bor narsaga tayan, o'ylab topma. Bosqich vaziyatga to'g'ri kelmasa (masalan e'tiroz bo'lmagan) — «kerak emas».",
   "Ball: 100 — hamma kerakli bosqich to'liq; har tushib qolgan muhim bosqich uchun kamaytir. Qisqa, aniq, o'zbek tilida (lotin) yoz.",
   "Maslahat menejer ertaga ishlata oladigan bitta aniq gap bo'lsin.",
+  "Javobingda mijozning ismi, telefoni yoki manzilini yozma.",
 ].join("\n");
 
 const mm = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
@@ -124,4 +139,4 @@ function reportText(results) {
   return [head.join("\n"), ...body, ...tail].join("\n\n");
 }
 
-module.exports = { STEPS, REVIEW_TOOL, SYSTEM, MIN_SEC, pickCalls, reportText, callLine };
+module.exports = { STEPS, REVIEW_TOOL, SYSTEM, MIN_SEC, erpCalls, pickCalls, reportText, callLine };

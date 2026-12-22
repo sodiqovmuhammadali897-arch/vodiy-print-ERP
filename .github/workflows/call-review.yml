@@ -1,7 +1,7 @@
 name: AI ROP — call review (test)
 
 # Run by hand (owner's approval, 2026-11-04): reviews recorded calls of the
-# last 7 days — speech to text (OpenAI), a score against the Darslik call
+# last 7 days (ERP calls) — speech to text (Gemini), a score against the Darslik call
 # order (Claude) — saves them to call_reviews (admin-only) and sends the
 # report to the admins on Telegram. The log shows counts and scores only.
 

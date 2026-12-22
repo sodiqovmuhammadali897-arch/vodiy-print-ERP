@@ -39,3 +39,16 @@ describe("AI ROP", () => {
     expect(R.SYSTEM).toContain("Kontakt");
   });
 });
+
+describe("AI ROP — ERP calls", () => {
+  const rows = [
+    { id: "a", answered: true, recording_url: "u", answer_time: "2026-12-22T05:00:00Z", end_time: "2026-12-22T05:02:00Z", duration_seconds: 140, staff_email: "M@vp.uz", direction: "out", created_at: "2026-12-22T05:02:00Z" },
+    { id: "b", answered: false, recording_url: "u" },
+    { id: "c", answered: true, contact: { id: "x" }, recording_url: "u", duration_seconds: 300 },
+  ];
+  it("answered, no contacts; talk time is answer → end", () => {
+    const out = R.erpCalls(rows, new Map([["m@vp.uz", "Nuriddin"]]));
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ id: "a", duration: 120, manager: "Nuriddin", record: "u", dir: "out" });
+  });
+});

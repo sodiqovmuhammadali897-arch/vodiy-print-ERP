@@ -1,4 +1,4 @@
-// AI ROP test run: reviews N recorded amoCRM calls (default 10) and sends the
+// AI ROP test run: reviews N recorded ERP calls (default 10) and sends the
 // report to the admins on Telegram. Run on the server by
 // .github/workflows/call-review.yml with the server's .env loaded:
 //   node checks/callReviewRun.js 10
@@ -23,7 +23,8 @@ const R = require(path.join(base, "callReview"));
 const DAY = 86400000;
 const N = Math.max(1, Math.min(30, Number(process.argv[2]) || 10));
 const DAYS = 7;
-const TRANSCRIBE = process.env.CALL_TRANSCRIBE_MODEL || "gpt-4o-transcribe";
+// Speech to text: Gemini (owner, 2026-12-22: «OpenAI emas, Gemini ulaymiz»).
+const GEMINI = process.env.GEMINI_TRANSCRIBE_MODEL || "gemini-flash-latest";
 const MODEL = process.env.CALL_REVIEW_MODEL || process.env.ASSISTANT_MODEL || "claude-sonnet-5";
 
 let ffmpeg = "ffmpeg";
@@ -37,8 +38,7 @@ const run = (args) =>
     execFile(ffmpeg, args, { timeout: 120000, maxBuffer: 10 * 1024 * 1024 }, (err, _o, stderr) => (err ? reject(new Error(`ffmpeg: ${String(stderr).slice(-200)}`)) : resolve())),
   );
 
-// Recording → 16 kHz mono mp3 → text. The newer model first; whisper-1 if
-// it is not available on this account.
+// Recording → 16 kHz mono mp3 → text (Gemini reads the audio itself).
 async function transcribe(url, dir) {
   const res = await fetch(url, { signal: AbortSignal.timeout(60000) });
   if (!res.ok) throw new Error(`yozuv yuklanmadi: HTTP ${res.status}`);
@@ -46,19 +46,17 @@ async function transcribe(url, dir) {
   fs.writeFileSync(src, Buffer.from(await res.arrayBuffer()));
   const mp3 = path.join(dir, "call.mp3");
   await run(["-hide_banner", "-loglevel", "error", "-i", src, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k", "-y", mp3]);
-  const prompt = "Vodiy Print, paket, bloknot, futbolka, kepka, gift box, logotip, maket, tiraj, dona, narx, chegirma, avans, buyurtma, Farg'ona. Assalomu alaykum.";
-  for (const model of [...new Set([TRANSCRIBE, "whisper-1"])]) {
-    const fd = new FormData();
-    fd.append("file", new Blob([fs.readFileSync(mp3)], { type: "audio/mpeg" }), "call.mp3");
-    fd.append("model", model);
-    fd.append("response_format", "json");
-    fd.append("prompt", prompt);
-    const r = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` }, body: fd, signal: AbortSignal.timeout(180000) });
-    const data = await r.json().catch(() => ({}));
-    if (r.ok && data.text) return { text: String(data.text).trim(), model };
-    if (model === "whisper-1") throw new Error(`matnga aylantirilmadi: ${(data.error && data.error.message) || r.status}`);
-  }
-  throw new Error("matnga aylantirilmadi");
+  const prompt = "Bu Vodiy Print (Farg'ona, poligrafiya) menejeri va mijozning telefon suhbati, o'zbek va rus tilida aralash. Aytilganini so'zma-so'z yoz (o'zbekcha lotin alifbosida), har bir gapni «Menejer:» yoki «Mijoz:» bilan boshla. Faqat matnni qaytar. Lug'at: paket, bloknot, futbolka, kepka, gift box, logotip, maket, tiraj, dona, narx, chegirma, avans, buyurtma.";
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI)}:generateContent`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
+    body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: "audio/mp3", data: fs.readFileSync(mp3).toString("base64") } }, { text: prompt }] }] }),
+    signal: AbortSignal.timeout(180000),
+  });
+  const data = await r.json().catch(() => ({}));
+  const text = (((data.candidates || [])[0] || {}).content?.parts || []).map((p) => p.text || "").join("").trim();
+  if (!r.ok || !text) throw new Error(`matnga aylantirilmadi: ${(data.error && data.error.message) || r.status}`);
+  return { text, model: data.modelVersion || GEMINI };
 }
 
 async function review(call, text) {
@@ -74,7 +72,7 @@ async function review(call, text) {
       messages: [
         {
           role: "user",
-          content: `Qo'ng'iroq: ${call.dir === "out" ? "menejer qo'ng'iroq qildi" : "mijoz qo'ng'iroq qildi"}, ${call.duration} soniya${call.stage ? `, amoCRM bosqichi: ${call.stage}` : ""}.\n\nMatn:\n${text.slice(0, 20000)}`,
+          content: `Qo'ng'iroq: ${call.dir === "out" ? "menejer qo'ng'iroq qildi" : "mijoz qo'ng'iroq qildi"}, ${call.duration} soniya.\n\nMatn:\n${text.slice(0, 20000)}`,
         },
       ],
     }),
@@ -88,7 +86,7 @@ async function review(call, text) {
 }
 
 async function main() {
-  if (!process.env.OPENAI_API_KEY || !process.env.ANTHROPIC_API_KEY) throw new Error("OPENAI_API_KEY yoki ANTHROPIC_API_KEY yo'q");
+  if (!process.env.GEMINI_API_KEY || !process.env.ANTHROPIC_API_KEY) throw new Error("GEMINI_API_KEY yoki ANTHROPIC_API_KEY yo'q");
   const admin = require(path.join(base, "node_modules/firebase-admin"));
   admin.initializeApp({ credential: admin.credential.cert(require(path.join(base, "service-account.json"))) });
   const db = admin.firestore();
@@ -96,19 +94,15 @@ async function main() {
   const now = Date.now();
   const fromIso = new Date(now - DAYS * DAY).toISOString();
   const [callsSnap, doneSnap, staffSnap] = await Promise.all([
-    db.collection("amo_calls").where("at", ">=", fromIso).get(),
+    db.collection("calls").where("created_at", ">=", fromIso).get(),
     db.collection("call_reviews").get(),
     db.collection("staff").get(),
   ]);
-  // amoCRM user names («Diyorbek», «Menejer 2») → the staff member's name.
-  const staffName = new Map(staffSnap.docs.map((d) => [d.id, d.data().full_name || ""]));
-  const calls = callsSnap.docs.map((d) => {
-    const c = { id: d.id, ...d.data() };
-    return { ...c, manager: (c.staff_email && staffName.get(c.staff_email)) || c.manager || "" };
-  });
+  const staffName = new Map(staffSnap.docs.map((d) => [String(d.id).toLowerCase(), d.data().full_name || ""]));
+  const calls = R.erpCalls(callsSnap.docs.map((d) => ({ id: d.id, ...d.data() })), staffName);
   const reviewed = new Set(doneSnap.docs.map((d) => d.id));
   const picked = R.pickCalls({ calls, reviewed, n: N, now, days: DAYS });
-  console.log(`amoCRM calls in ${DAYS} days: ${calls.length}, with recording 90+ s: ${calls.filter((c) => c.record && c.duration >= R.MIN_SEC).length}, picked: ${picked.length} (with manager: ${picked.filter((c) => c.manager).length})`);
+  console.log(`ERP calls in ${DAYS} days: ${callsSnap.size}, answered (no contacts): ${calls.length}, with recording ${R.MIN_SEC}+ s: ${calls.filter((c) => c.record && c.duration >= R.MIN_SEC).length}, picked: ${picked.length} (with manager: ${picked.filter((c) => c.manager).length})`);
 
   const results = [];
   for (const c of picked) {
@@ -118,15 +112,13 @@ async function main() {
       const rv = await review(c, t.text);
       const doc = {
         call_id: c.id,
-        source: "amocrm",
+        source: "erp",
         at: c.at || null,
         direction: c.dir || null,
         duration: Number(c.duration || 0),
         manager: c.manager || "",
-        amo_user_id: c.amo_user_id || null,
         staff_email: c.staff_email || null,
         lead_id: c.lead_id || null,
-        stage: c.stage || "",
         transcript: t.text,
         transcribe_model: t.model,
         model: MODEL,
