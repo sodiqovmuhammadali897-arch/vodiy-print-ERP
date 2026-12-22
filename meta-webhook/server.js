@@ -530,6 +530,28 @@ const handleCallFinish = async (event) => {
       }
     }
 
+    // 2026-12-22 (owner): an outgoing call to the lead counts as the first
+    // call even when nobody answers (or it was short) — the caller's open
+    // «Yangi lid — qo'ng'iroq qiling» task is done; if nothing else stays
+    // open, a call in 2 hours (like the «📵 Javob bermadi» button).
+    if (CALL_LEADS_ON && !isIncoming && talked === 0 && staffLogin) {
+      const all = (await db.collection("lead_tasks").where("lead_id", "==", lead.id).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+      const closing = firstTask.firstTasksDoneByCall(all, staffLogin);
+      if (closing.length) {
+        const result = answered ? "📞 Qo'ng'iroq qilindi — qisqa suhbat" : "📵 Qo'ng'iroq qilindi — javob bermadi";
+        for (const t of closing) {
+          await db.collection("lead_tasks").doc(t.id).update({ status: "done", completed_at: now, result, done_by_call: true });
+          await db.collection("lead_activities").add({ lead_id: lead.id, text: `Zadacha bajarildi: Qo'ng'iroq qilish — natija: ${result}`, actor_email: actor.email, actor_name: actor.name, created_at: now });
+        }
+        const stillOpen = all.some((t) => t.status === "open" && !closing.includes(t));
+        if (!stillOpen) {
+          const slot = require("./leadTaskBot").nextCallSlot(Date.now(), 120);
+          await db.collection("lead_tasks").add({ lead_id: lead.id, lead_name: lead.full_name || "", type: "call", due_date: slot.due_date, due_time: slot.due_time, assigned_to_email: staffLogin, assigned_to_name: staffName || staffLogin, note: "Javob bermagan edi — yana qo'ng'iroq qiling", status: "open", completed_at: null, created_at: now });
+          await db.collection("lead_activities").add({ lead_id: lead.id, text: `Zadacha qo'yildi: Qo'ng'iroq qilish — ${slot.due_date} ${slot.due_time}`, actor_email: "system", actor_name: "Mois Zvonki", created_at: now });
+        }
+      }
+    }
+
     // An outgoing call nobody answered: the «Javob bermasa» SMS, when on (sms.js).
     if (CALL_LEADS_ON && !isIncoming && !answered) {
       const r = await sms.autoNoAnswer({ lead, srcNumber: event?.src_number }).catch((err) => `error: ${err.message}`);

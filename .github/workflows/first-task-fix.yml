@@ -1,13 +1,14 @@
 name: Sotuv bo'limi — first tasks of new leads, fair time (writer — owner's approval)
 
-# Approved by the owner on 2026-12-11 («HA HAMMASINI ADOLATLIK QIL»): a new
-# lead's first task («Yangi lid — qo'ng'iroq qiling») this month that a
-# manager took late and was counted «late» because it kept the lead's time
-# (lead + 15 min) gets the fair time: when the manager took the lead
-# (first_contact_at) + 15 min, inside working hours (firstTask.workDue).
-# Done by then = on time. mode=preview writes nothing. Counts only — no
-# customer names or phones. Logged in data_fixes. The server recounts
-# erp_tasks within 30 minutes.
+# v1, 2026-12-11 (owner: «HA HAMMASINI ADOLATLIK QIL»): taken time + 15 min.
+# v2, 2026-12-22 (owner: «qabul qilsa vazifalar foizi tushib ketyapti» →
+# «Boshla»): this month's late first tasks («Yangi lid — qo'ng'iroq qiling»)
+# of managers get the new rule — the time the manager took the lead + 1 hour
+# (inside working hours), and an outgoing call to the lead by that manager
+# after taking it counts as doing it (even unanswered). Done or called by
+# then = on time. mode=preview writes nothing. Counts only — no customer
+# names or phones. Logged in data_fixes. The server recounts erp_tasks
+# within 30 minutes.
 
 on:
   workflow_dispatch:
@@ -43,9 +44,9 @@ jobs:
               const holidays = await FT.loadHolidays(db);
               const staff = new Map((await db.collection("staff").get()).docs.map((d) => [d.id.toLowerCase(), d.data().full_name || "?"]));
               const leads = new Map((await db.collection("leads").get()).docs.map((d) => [d.id, d.data()]));
-              const docs = (await db.collection("lead_tasks").where("note", "==", "Yangi lid — qo'ng'iroq qiling").get()).docs;
+              const docs = (await db.collection("lead_tasks").where("note", "==", FT.FIRST_NOTE).get()).docs;
               const now = Date.now();
-              const n = { checked: 0, late_before: 0, fixed: 0, on_time_now: 0, still_late: 0, no_take_time: 0, by: {} };
+              const n = { checked: 0, late_before: 0, fixed: 0, on_time_now: 0, by_call: 0, still_late: 0, no_take_time: 0, by: {} };
               let batch = db.batch(); let inBatch = 0;
               for (const d of docs) {
                 const t = d.data();
@@ -57,23 +58,34 @@ jobs:
                 if (!late) continue;
                 n.late_before++;
                 const lead = leads.get(t.lead_id) || {};
-                const takeAt = Date.parse(lead.first_contact_at || t.reassigned_at || "") || (done ? Date.parse(t.completed_at) : NaN);
+                const holder = String(t.assigned_to_email).toLowerCase();
+                const takeIso = (t.retimed_by ? "" : t.retimed_at) || lead.first_contact_at || t.reassigned_at || "";
+                const takeAt = Date.parse(takeIso) || (done ? Date.parse(t.completed_at) : NaN);
                 if (!Number.isFinite(takeAt)) { n.no_take_time++; continue; }
-                const fair = FT.workDue(FT.TAKE_MIN, takeAt, holidays);
-                if (fair.at <= due) continue;
-                const onTime = done ? Date.parse(t.completed_at) <= fair.at + 60e3 : fair.at >= now;
-                const who = staff.get(String(t.assigned_to_email).toLowerCase()) || "boshqa";
-                n.fixed++; onTime ? n.on_time_now++ : n.still_late++;
-                n.by[who] = n.by[who] || { fixed: 0, on_time_now: 0 };
-                n.by[who].fixed++; if (onTime) n.by[who].on_time_now++;
+                const fair = FT.workDue(FT.CLAIM_MIN, takeAt, holidays, FT.CLAIM_MIN);
+                // The holder's first outgoing call to the lead after taking it.
+                const calls = (await db.collection("calls").where("lead_id", "==", t.lead_id).get()).docs.map((c) => c.data());
+                const callAt = calls.filter((c) => c.direction === "out" && String(c.staff_email || "").toLowerCase() === holder).map((c) => Date.parse(c.start_time || c.created_at || "")).filter((x) => Number.isFinite(x) && x >= takeAt - 60e3).sort((a, b) => a - b)[0];
+                const doneAt = done ? Date.parse(t.completed_at) : NaN;
+                const byCall = Number.isFinite(callAt) && (!done || callAt < doneAt);
+                const eff = byCall ? callAt : doneAt;
+                const onTime = Number.isFinite(eff) ? eff <= Math.max(fair.at, due) + 60e3 : Math.max(fair.at, due) >= now;
+                if (fair.at <= due && !byCall) continue;
+                const who = staff.get(holder) || "boshqa";
+                n.fixed++; onTime ? n.on_time_now++ : n.still_late++; if (byCall && onTime) n.by_call++;
+                n.by[who] = n.by[who] || { fixed: 0, on_time_now: 0, by_call: 0 };
+                n.by[who].fixed++; if (onTime) n.by[who].on_time_now++; if (byCall && onTime) n.by[who].by_call++;
                 if (APPLY) {
-                  batch.update(d.ref, { due_date: fair.due_date, due_time: fair.due_time, missed: null, missed_at: null, retimed_at: new Date(now).toISOString(), retimed_by: "first-task-fix", old_due: `${t.due_date} ${t.due_time || ""}`.trim() });
+                  const patch = { missed: null, missed_at: null, retimed_at: new Date(now).toISOString(), retimed_by: "first-task-fix-v2", old_due: t.old_due || `${t.due_date} ${t.due_time || ""}`.trim() };
+                  if (fair.at > due) Object.assign(patch, { due_date: fair.due_date, due_time: fair.due_time });
+                  if (byCall && onTime) Object.assign(patch, { status: "done", completed_at: new Date(callAt).toISOString(), done_by_call: true, old_completed_at: t.completed_at || null, result: t.result || "📵 Qo'ng'iroq qilindi" });
+                  batch.update(d.ref, patch);
                   if (++inBatch >= 400) { await batch.commit(); batch = db.batch(); inBatch = 0; }
                 }
               }
               if (APPLY && inBatch) await batch.commit();
               console.log(`== ${APPLY ? "APPLIED" : "PREVIEW"} ${month}: ${JSON.stringify(n)}`);
-              if (APPLY) await db.collection("data_fixes").add({ kind: "first_task_fair_time", at: new Date(now).toISOString(), month, counts: n, approved: "owner 2026-12-11 «HA HAMMASINI ADOLATLIK QIL»" });
+              if (APPLY) await db.collection("data_fixes").add({ kind: "first_task_fair_time_v2", at: new Date(now).toISOString(), month, counts: n, approved: "owner 2026-12-22 «Boshla»" });
             })().catch((e) => console.log("failed:", e.message));
             JS
             cd /opt/meta-webhook && node /tmp/vp-first.js; rm -f /tmp/vp-first.js

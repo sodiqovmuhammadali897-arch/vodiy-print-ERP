@@ -75,7 +75,7 @@ const create = (db, { route = null, salesTargets = null, managersTarget = null }
     });
     if (!out.patch) return out;
     // The lead's first task becomes the taker's with a fresh time (now +
-    // 15 min, in working hours) — not late the moment it is taken (firstTask.js).
+    // 1 hour, in working hours) — not late the moment it is taken (firstTask.js).
     const FT = require("./firstTask");
     const holidays = await FT.loadHolidays(db);
     const tasks = await db.collection("lead_tasks").where("lead_id", "==", String(leadId)).get();

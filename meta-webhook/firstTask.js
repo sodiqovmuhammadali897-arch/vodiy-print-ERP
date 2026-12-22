@@ -5,8 +5,11 @@
 // qildim» kept its old time (lead time + 15 min), so it was late at once.
 //   • workDue — a task's time inside working hours (09:00–19:00, not Sunday,
 //     not a holiday): a lead at night gets its call at 09:15 the next work day.
-//   • takePatch — a task someone takes (claim, a call) gets «now + 15 min»
+//   • takePatch — a task someone takes (claim, a call) gets «now + 1 hour»
 //     (in working hours) when its time is earlier; it isn't late for them.
+//     2026-12-22 (owner: «qabul qilsa vazifalar foizi tushib ketyapti»): 15
+//     minutes was too tight — LID-1850 taken 14:49, done 15:05 = «late»;
+//     two leads taken in the same minute could not both be called in time.
 //   • the watcher — a new lead nobody took for 30 working minutes → the
 //     admins once, with «Sotuv guruhiga qayta eslatish». Counts in no KPI.
 // The same rule for the app: src/lib/firstTask.ts.
@@ -14,6 +17,8 @@ const TZ = 5 * 3600e3;
 const WORK_START = "09:00";
 const WORK_END = "19:00";
 const TAKE_MIN = 15;
+const CLAIM_MIN = 60; // time a taken task gets
+const FIRST_NOTE = "Yangi lid — qo'ng'iroq qiling";
 const WAIT_MIN = 30;
 const SITE = process.env.SITE_URL || "https://printvodiy.uz";
 
@@ -38,16 +43,17 @@ function workStart(ms, holidays) {
 }
 
 // «In `minutes`», kept inside working hours.
-function workDue(minutes, now = Date.now(), holidays = null) {
+// `morning` = minutes into the next work day when it doesn't fit today.
+function workDue(minutes, now = Date.now(), holidays = null, morning = TAKE_MIN) {
   let t = workStart(now, holidays) + minutes * 60e3;
-  if (!inWork(t, holidays)) t = workStart(t, holidays) + Math.min(minutes, TAKE_MIN) * 60e3;
+  if (!inWork(t, holidays)) t = workStart(t, holidays) + Math.min(minutes, morning) * 60e3;
   return { due_date: dayOf(t), due_time: hmOf(t), at: t };
 }
 
-// A task someone takes now: an earlier time moves to «now + 15 min».
+// A task someone takes now: an earlier time moves to «now + 1 hour».
 function takePatch(task, now = Date.now(), holidays = null) {
   if (!task || task.status !== "open" || !task.due_date) return {};
-  const target = workDue(TAKE_MIN, now, holidays);
+  const target = workDue(CLAIM_MIN, now, holidays, CLAIM_MIN);
   if (dueAt(task) >= target.at) return {};
   return { due_date: target.due_date, due_time: target.due_time, missed: null, missed_at: null, reminded: {}, late_alerted: null, late_kind: null, retimed_at: new Date(now).toISOString() };
 }
@@ -62,6 +68,15 @@ async function loadHolidays(db) {
     holidayCache.at = Date.now();
   }
   return holidayCache.set;
+}
+
+// 2026-12-22 (owner): a manager's outgoing call to the lead counts as the
+// first call even when the customer doesn't answer — the lead's open first
+// task held by the caller is done. Pure: the tasks to close.
+function firstTasksDoneByCall(tasks, staffEmail) {
+  const me = String(staffEmail || "").trim().toLowerCase();
+  if (!me) return [];
+  return (tasks || []).filter((t) => t.status === "open" && !t.cancelled && t.note === FIRST_NOTE && String(t.assigned_to_email || "").trim().toLowerCase() === me);
 }
 
 // Leads to tell the admins about: new, nobody's, waited 30 working minutes.
@@ -122,4 +137,4 @@ const create = (db, { telegram = null } = {}) => {
   return { tick, start };
 };
 
-module.exports = { create, workDue, workStart, inWork, takePatch, loadHolidays, unclaimedDue, unclaimedText, TAKE_MIN, WAIT_MIN };
+module.exports = { create, workDue, workStart, inWork, takePatch, firstTasksDoneByCall, loadHolidays, unclaimedDue, unclaimedText, TAKE_MIN, CLAIM_MIN, FIRST_NOTE, WAIT_MIN };

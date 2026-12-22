@@ -24,21 +24,38 @@ describe("first task — working hours", () => {
 
 describe("first task — taking it (LID-1140)", () => {
   const task = { status: "open", due_date: "2026-12-09", due_time: "19:30", missed: "2026-12" };
-  it("«Qabul qildim» at 11:45 gives it 12:00 and clears the late marks", () => {
+  it("«Qabul qildim» at 11:45 gives it 12:45 (1 hour) and clears the late marks", () => {
     const p = FT.takePatch(task, at("2026-12-11T11:45"));
-    expect(p).toMatchObject({ due_date: "2026-12-11", due_time: "12:00", missed: null, late_alerted: null });
+    expect(p).toMatchObject({ due_date: "2026-12-11", due_time: "12:45", missed: null, late_alerted: null });
+  });
+  it("LID-1850: taken 14:49, done 15:05 — on time now (due 15:49)", () => {
+    expect(FT.takePatch({ status: "open", due_date: "2026-12-22", due_time: "09:15" }, at("2026-12-22T14:49"))).toMatchObject({ due_time: "15:49" });
+  });
+  it("taken at 18:30 → 10:00 next work day", () => {
+    expect(FT.takePatch(task, at("2026-12-11T18:30"))).toMatchObject({ due_date: "2026-12-12", due_time: "10:00" });
   });
   it("a later time stays; a done task is untouched", () => {
     expect(FT.takePatch({ status: "open", due_date: "2026-12-12", due_time: "10:00" }, at("2026-12-11T11:45"))).toEqual({});
     expect(FT.takePatch({ ...task, status: "done" }, at("2026-12-11T11:45"))).toEqual({});
   });
-  it("taken at night → 09:15 next work day", () => {
-    expect(FT.takePatch(task, at("2026-12-09T23:00"))).toMatchObject({ due_date: "2026-12-10", due_time: "09:15" });
+  it("taken at night → 10:00 next work day (an hour from 09:00)", () => {
+    expect(FT.takePatch(task, at("2026-12-09T23:00"))).toMatchObject({ due_date: "2026-12-10", due_time: "10:00" });
   });
   it("the app copy gives the same", () => {
     const now = at("2026-12-11T11:45");
-    expect(takeApp(task as never, now)).toMatchObject({ due_date: "2026-12-11", due_time: "12:00" });
+    expect(takeApp(task as never, now)).toMatchObject({ due_date: "2026-12-11", due_time: "12:45" });
     expect(dueApp(15, at("2026-12-09T19:15"))).toMatchObject({ due_date: "2026-12-10", due_time: "09:15" });
+  });
+});
+
+describe("first task — a call attempt closes it (2026-12-22)", () => {
+  const first = (o = {}) => ({ id: "t", status: "open", note: FT.FIRST_NOTE, assigned_to_email: "Nur@vp.uz", ...o });
+  it("only the caller's open first task", () => {
+    const tasks = [first(), first({ id: "x", assigned_to_email: "b@vp.uz" }), first({ id: "d", status: "done" }), first({ id: "c", cancelled: true }), { id: "o", status: "open", note: "Boshqa", assigned_to_email: "nur@vp.uz" }];
+    expect(FT.firstTasksDoneByCall(tasks, "nur@vp.uz").map((t: { id: string }) => t.id)).toEqual(["t"]);
+  });
+  it("no caller, nothing", () => {
+    expect(FT.firstTasksDoneByCall([first()], "")).toEqual([]);
   });
 });
 
