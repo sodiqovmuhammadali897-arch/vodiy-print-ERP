@@ -1217,6 +1217,18 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   apply, counts, `data_fixes`): this month's late first tasks of managers →
   taken time + 15 min (`old_due` kept). `lead-why.yml` prints the first-task
   lateness counts.
+  **2026-12-22** (owner: «lidni qabul qilsa … vazifalar foizi tushib
+  ketyapti»; real: LID-1850 taken 14:49, due 15:04, done 15:05 = late; two
+  leads taken in one minute; 29 Nuriddin / 22 Muhammaddiyor late first
+  tasks in December; mockup approved «Boshla»): `takePatch` gives a taken
+  task **now + 1 hour** (`CLAIM_MIN` 60; after hours → next work day
+  10:00; `workDue(…, morning)`), and an outgoing call by the holder — even
+  unanswered or under 30 s — closes the lead's open first task
+  (`firstTasksDoneByCall`, server.js; result «📵 Qo'ng'iroq qilindi — javob
+  bermadi», `done_by_call`) and, if nothing else is open, adds a call in 2 h
+  (`leadTaskBot.nextCallSlot`). `first-task-fix.yml` v2 recounts this
+  month's late first tasks with that rule (take + 1 h; a call after taking
+  counts as done; `old_due`/`old_completed_at` kept).
 - **Managerlar statistikasi switch — 2026-12-11** (owner: «tepaga tumbler
   qo'y: umumiy belgilasam managerlarga umumiy ko'rinsin, o'chirsam faqat
   o'ziniki»; mockup approved «HA BOSHLA»; default not given → «Faqat
