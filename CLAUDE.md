@@ -1228,7 +1228,9 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   bermadi», `done_by_call`) and, if nothing else is open, adds a call in 2 h
   (`leadTaskBot.nextCallSlot`). `first-task-fix.yml` v2 recounts this
   month's late first tasks with that rule (take + 1 h; a call after taking
-  counts as done; `old_due`/`old_completed_at` kept).
+  counts as done; `old_due`/`old_completed_at` kept) — applied 2026-12-22 (owner «Ha to'grila»): 52 late → 48 on time
+  (28 by a call; Nuriddin 29/30, Muhammaddiyor 19/22), 4 still late;
+  `data_fixes` kind first_task_fair_time_v2.
 - **Managerlar statistikasi switch — 2026-12-11** (owner: «tepaga tumbler
   qo'y: umumiy belgilasam managerlarga umumiy ko'rinsin, o'chirsam faqat
   o'ziniki»; mockup approved «HA BOSHLA»; default not given → «Faqat
