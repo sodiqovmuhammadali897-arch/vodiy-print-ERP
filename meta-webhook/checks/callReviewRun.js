@@ -25,6 +25,7 @@ const N = Math.max(1, Math.min(30, Number(process.argv[2]) || 10));
 const DAYS = 7;
 // Speech to text: Gemini (owner, 2026-12-22: «OpenAI emas, Gemini ulaymiz»).
 const GEMINI = process.env.GEMINI_TRANSCRIBE_MODEL || "gemini-flash-latest";
+const GEMINI_LITE = "gemini-flash-lite-latest";
 const MODEL = process.env.CALL_REVIEW_MODEL || process.env.ASSISTANT_MODEL || "claude-sonnet-5";
 
 let ffmpeg = "ffmpeg";
@@ -47,16 +48,25 @@ async function transcribe(url, dir) {
   const mp3 = path.join(dir, "call.mp3");
   await run(["-hide_banner", "-loglevel", "error", "-i", src, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k", "-y", mp3]);
   const prompt = "Bu Vodiy Print (Farg'ona, poligrafiya) menejeri va mijozning telefon suhbati, o'zbek va rus tilida aralash. Aytilganini so'zma-so'z yoz (o'zbekcha lotin alifbosida), har bir gapni «Menejer:» yoki «Mijoz:» bilan boshla. Faqat matnni qaytar. Lug'at: paket, bloknot, futbolka, kepka, gift box, logotip, maket, tiraj, dona, narx, chegirma, avans, buyurtma.";
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI)}:generateContent`, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
-    body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: "audio/mp3", data: fs.readFileSync(mp3).toString("base64") } }, { text: prompt }] }] }),
-    signal: AbortSignal.timeout(180000),
-  });
-  const data = await r.json().catch(() => ({}));
-  const text = (((data.candidates || [])[0] || {}).content?.parts || []).map((p) => p.text || "").join("").trim();
-  if (!r.ok || !text) throw new Error(`matnga aylantirilmadi: ${(data.error && data.error.message) || r.status}`);
-  return { text, model: data.modelVersion || GEMINI };
+  const audio = fs.readFileSync(mp3).toString("base64");
+  // Gemini is sometimes «high demand» (503/429): wait and try again, then a
+  // lighter model.
+  let last = "";
+  for (const [model, wait] of [[GEMINI, 0], [GEMINI, 8000], [GEMINI, 20000], [GEMINI_LITE, 5000], [GEMINI_LITE, 20000]]) {
+    if (wait) await new Promise((done) => setTimeout(done, wait));
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
+      body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: "audio/mp3", data: audio } }, { text: prompt }] }] }),
+      signal: AbortSignal.timeout(180000),
+    });
+    const data = await r.json().catch(() => ({}));
+    const text = (((data.candidates || [])[0] || {}).content?.parts || []).map((p) => p.text || "").join("").trim();
+    if (r.ok && text) return { text, model: data.modelVersion || model };
+    last = (data.error && data.error.message) || String(r.status);
+    if (r.status !== 429 && r.status !== 500 && r.status !== 503) break;
+  }
+  throw new Error(`matnga aylantirilmadi: ${last}`);
 }
 
 async function review(call, text) {

@@ -253,6 +253,16 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   sends the admins a Telegram report. The server's ANTHROPIC_API_KEY was
   invalid (401) on 2026-11-04 — the owner must renew the GitHub Secret;
   `ai-check.yml` verifies it. `amo-records.yml` checks the recording links.
+  **2026-12-22 (owner «AI ROP qo'sh», «OpenAI emas Gemini»):** now reviews
+  ERP `calls` (answered, talk ≥ 90 s, no contacts; `callReview.erpCalls`),
+  speech to text by Gemini (`GEMINI_API_KEY` secret; `gemini-flash-latest`,
+  retries then `-lite`), score by Claude; `call-review.yml` (input count)
+  still by hand. First test: 2 of 10 (Gemini busy), report sent. Page Sotuv
+  bo'limi → «AI ROP» (`?v=airop`, `crm/AiRopPage.tsx`, `lib/aiRop.ts`):
+  owner all managers, a seller only their own (`call_reviews.staff_email`;
+  rules: own for staff — role admin still reads all via the catch-all;
+  `tests-rules/callreviews.rules.test.mjs`). Daily automatic run not built
+  (waiting for the owner to judge quality).
 - **Yutqazilganlar — built 2026-11-05** (Sotuv bo'limi → Yutqazilganlar,
   `?v=yutqazilgan`): `meta-webhook/amoLost.js` writes `amo_lost/{day}`
   every 10 minutes (lost deals since July: reason, group, stage reached,
