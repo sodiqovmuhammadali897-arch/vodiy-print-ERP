@@ -1090,6 +1090,15 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   `.move-out` (0.7 s) in index.css; off under «no-motion». `move-check.yml`
   (read only) prints the settings, each person's break times today and how
   many browsers asked the server clock.
+  **2026-12-22, times picked by the owner** (owner, a «17:57 da ERP 3
+  daqiqaga yopiladi» toast when work ends at 18:00: «o'zim qaysi vaqtda
+  bloklanishini qo'yay»; mockup approved «Boshla»): `move_break.hours` = the
+  hours a break ENDS at (chips 09:57–10:00 … 19:57–20:00 in the settings
+  card; lunch chips greyed by the general schedule). Picked → only those, and
+  only inside the person's work time (start ≤ break, end ≤ workEnd; 17:57–18:00
+  allowed if picked), never on lunch. None picked = the old automatic rule.
+  The card lists «Bugun kimda qachon» per ticked person (`daySchedule`,
+  `onLunch` in moveBreak.ts); move-check.yml follows the same rule.
 - **No «kechikdi» on finished orders — 2026-12-18** (owner, a column of
   «89 kun kechikdi» on delivered/closed orders: «tayyorga olsa ham doim
   kechikdi deb turadi»): `orderConstants.deadlineDone` (ready,
