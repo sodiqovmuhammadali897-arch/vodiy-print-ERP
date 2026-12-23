@@ -50,7 +50,10 @@ async function main() {
   // admins get no empty report.
   if (!results.length) return console.log("nothing reviewed — no report sent");
   const after = await agent.load(Date.now(), DAYS);
-  const sent = await agent.tell(R.summaryText({ reviews: results, all: after.reviews, failed, now }));
+  // Older calls are said to be older (Tashkent day).
+  const day = (v) => new Date((Date.parse(v) || 0) + 5 * 3600e3).toISOString().slice(0, 10);
+  const fromToday = results.filter((r) => day(r.at) === day(new Date(now).toISOString())).length;
+  const sent = await agent.tell(R.summaryText({ reviews: results, all: after.reviews, failed, fromToday, now }));
   console.log(`report sent to ${sent} admin chat(s)`);
 }
 
