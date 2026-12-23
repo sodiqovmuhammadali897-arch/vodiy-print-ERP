@@ -53,6 +53,7 @@ async function transcribe(url, dir, apiFetch = fetch) {
   // Gemini is sometimes «high demand» (503/429): wait and try again, then a
   // lighter model.
   let last = "";
+  let busyWhy = ""; // why the main model did not answer (shown in the log)
   for (const [model, wait] of [[GEMINI(), 0], [GEMINI(), 8000], [GEMINI(), 20000], [GEMINI_LITE, 5000], [GEMINI_LITE, 20000]]) {
     if (wait) await pause(wait);
     const r = await apiFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
@@ -63,8 +64,9 @@ async function transcribe(url, dir, apiFetch = fetch) {
     });
     const data = await r.json().catch(() => ({}));
     const text = (((data.candidates || [])[0] || {}).content?.parts || []).map((p) => p.text || "").join("").trim();
-    if (r.ok && text) return { text, model: data.modelVersion || model, type, usage: data.usageMetadata || {} };
+    if (r.ok && text) return { text, model: data.modelVersion || model, type, usage: data.usageMetadata || {}, busyWhy: model === GEMINI_LITE ? busyWhy : "" };
     last = (data.error && data.error.message) || String(r.status);
+    if (model !== GEMINI_LITE) busyWhy = `${r.status}: ${last.slice(0, 200)}`;
     if (r.status !== 429 && r.status !== 500 && r.status !== 503) break;
   }
   throw new Error(`matnga aylantirilmadi: ${last}`);
@@ -137,12 +139,14 @@ function create(db, { telegram = null, apiFetch = fetch, transcriber = transcrib
         lead_source: l.source || null,
         transcript: t.text,
         transcribe_model: t.model,
+        transcribe_note: t.busyWhy || null,
         model: MODEL(),
         review: rv,
         reviewed_at: new Date().toISOString(),
       };
       await db.collection("call_reviews").doc(c.id).set(doc);
       // Counts only: no names or call text in logs.
+      if (t.busyWhy) log(`AI ROP: lighter model used, main one said ${t.busyWhy}`);
       log(
         `AI ROP reviewed: ${doc.duration} s, audio ${t.type || "?"}, ${t.model}, ${t.text.length} chars, gemini tokens ${t.usage?.promptTokenCount ?? "?"}+${t.usage?.candidatesTokenCount ?? "?"}, claude tokens ${usage.input_tokens ?? "?"}+${usage.output_tokens ?? "?"}, sales_call=${rv.sales_call}, score=${rv.score}, moments=${(rv.moments || []).length}`,
       );
