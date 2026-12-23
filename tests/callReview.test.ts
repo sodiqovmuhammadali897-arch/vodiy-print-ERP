@@ -21,19 +21,6 @@ describe("AI ROP", () => {
     expect(R.pickCalls({ calls, reviewed: new Set(["1", "2", "3"]), n: 5, now }).map((c: { id: string }) => c.id)).toEqual(["7"]);
   });
 
-  it("writes a report without customer data", () => {
-    const review = { sales_call: true, topic: "Paket narxi", steps: [{ key: "kontakt", done: "ha", note: "" }, { key: "ramka", done: "yo'q", note: "" }], score: 55, talk_share: "teng", best: "Tez javob berdi", missed: "Ramka yo'q", advice: "«Avval 3 ta savol beraman» deng", outcome: "aniq kelishuv yo'q" };
-    const text = R.reportText([
-      { manager: "Nuriddin", direction: "out", duration: 150, review, phone: "+998901234567" },
-      { manager: "Ali", direction: "in", duration: 100, review: { ...review, sales_call: false } },
-    ]);
-    expect(text).toContain("O'rtacha ball: 55/100 · sotuv suhbati: 1/2");
-    expect(text).toContain("1. Nuriddin · chiquvchi · 2:30 · 55/100");
-    expect(text).toContain("✅Kontakt ❌Ramka");
-    expect(text).toContain("Ko'p tushib qolgan: Ramka (1)");
-    expect(text).not.toContain("998901234567");
-  });
-
   it("asks Claude for every step", () => {
     expect(R.REVIEW_TOOL.input_schema.properties.steps.items.properties.key.enum).toEqual(R.STEPS.map((s: { key: string }) => s.key));
     expect(R.SYSTEM).toContain("Kontakt");
@@ -50,5 +37,47 @@ describe("AI ROP — ERP calls", () => {
     const out = R.erpCalls(rows, new Map([["m@vp.uz", "Nuriddin"]]));
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({ id: "a", duration: 120, manager: "Nuriddin", record: "u", dir: "out" });
+  });
+});
+
+const rv = (o = {}) => ({
+  sales_call: true, topic: "Paket narxi", score: 50, outcome: "aniq kelishuv yo'q", recoverable: true, recover_reason: "maket kutyapti", best: "Tez javob", missed: "Yopish yo'q", advice: "A",
+  steps: [{ key: "kontakt", done: "ha", note: "" }, { key: "ehtiyoj", done: "yo'q", note: "" }],
+  moments: [{ time: "0:08", kind: "yaxshi", title: "Salomlashish yaxshi", said: "", better: "", why: "" }],
+  ...o,
+});
+
+describe("AI ROP — daily", () => {
+  it("today's calls first, then older ones", () => {
+    const calls = [call("t1", 1), call("y1", 26), call("y2", 27), call("old", 24 * 6)];
+    const r = R.pickDay({ calls, reviewed: new Set(), n: 3, now });
+    expect(r.picked.map((c: { id: string }) => c.id)).toEqual(["t1", "y1", "y2"]);
+    expect(r.today).toBe(1);
+  });
+  it("blanks phone numbers, keeps prices", () => {
+    expect(R.scrub({ a: "raqami +998 90 123 45 67", b: ["901234567 ga yozing"], c: "1 800 000 so'm, 90 000 000" })).toEqual({ a: "raqami …", b: ["… ga yozing"], c: "1 800 000 so'm, 90 000 000" });
+  });
+  it("drills the habit missed most", () => {
+    const at = new Date(now).toISOString();
+    const d = R.drillFor([{ at, review: rv() }], now);
+    expect(d).toMatchObject({ key: "ehtiyoj", done: 0, of: 1, text: R.DRILLS.ehtiyoj });
+  });
+  it("sums the day up without names or phones", () => {
+    const at = new Date(now).toISOString();
+    const reviews = [
+      { at, manager: "Nuriddin", staff_email: "n@x", lead_number: "LID-12", review: rv(), phone: "+998901234567" },
+      { at, manager: "Ali", staff_email: "a@x", lead_number: "LID-13", review: rv({ score: 70, recoverable: false }) },
+    ];
+    const text = R.summaryText({ reviews, all: reviews, prevAvg: 46, fromToday: 1, failed: 1, now });
+    expect(text).toContain("bugun, 2 ta qo'ng'iroq");
+    expect(text).toContain("(bugungisi 1 ta");
+    expect(text).toContain("O'rtacha: 60/100 (oldingi 46 → +14)");
+    expect(text).toContain("ehtiyoj (spin) yo'q — 2 tadan 2 tasida");
+    expect(text).toContain("• LID-12 (Nuriddin) — maket kutyapti");
+    expect(text).not.toContain("LID-13 (");
+    expect(text).toContain("Eng yaxshi: Ali, 70/100 — 0:08 Salomlashish yaxshi");
+    expect(text).toContain("Mashq (Nuriddin)");
+    expect(text).toContain("tahlil qilib bo'lmadi");
+    expect(text).not.toContain("998901234567");
   });
 });

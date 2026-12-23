@@ -1,9 +1,10 @@
-name: AI ROP — call review (test)
+name: AI ROP — call review (by hand)
 
-# Run by hand (owner's approval, 2026-11-04): reviews recorded calls of the
-# last 7 days (ERP calls) — speech to text (Gemini), a score against the Darslik call
-# order (Claude) — saves them to call_reviews (admin-only) and sends the
-# report to the admins on Telegram. The log shows counts and scores only.
+# The server reviews 10 calls every day itself (meta-webhook/callRop.js).
+# This runs extra reviews by hand (owner's approval, 2026-11-04): recorded
+# calls of the last 7 days — speech to text (Gemini), a deep review (Claude)
+# — saves them to call_reviews and sends the summary to the admins on
+# Telegram. The log shows counts, tokens and scores only.
 
 on:
   workflow_dispatch:

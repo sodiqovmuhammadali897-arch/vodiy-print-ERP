@@ -263,6 +263,20 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   rules: own for staff — role admin still reads all via the catch-all;
   `tests-rules/callreviews.rules.test.mjs`). Daily automatic run not built
   (waiting for the owner to judge quality).
+  **2026-12-23 — daily and deep** (owner «har kuni 10tadan … odam ROPday»,
+  mockup «Boshla»): `meta-webhook/callRop.js` in the server: 19:30 takes 10
+  calls (today's first, in turn per manager, then earlier days), Gemini
+  transcript with [m:ss], Claude review (adds verdict, customer need /
+  deadline / worry, 3–6 moments «aytildi → shunday deyish mumkin edi»,
+  next_action + ready message, recoverable; phones scrubbed) and at 20:00
+  one Telegram summary to admins (average vs last, top mistake, up to 3
+  recoverable LIDs, best call, weekly drill per seller — fixed texts,
+  `DRILLS`). State `crm_meta/ai_rop`; Variables `AI_ROP=off`,
+  `AI_ROP_COUNT`. Page: cards open to the full review (`AiRopCall.tsx`; ▶
+  plays from the moment, «+ Zadacha», «✉️ SMS» with the ready text), drill
+  and «Qaytarsa bo'ladigan bitimlar» on top. `call-review.yml` still runs
+  extra reviews by hand. Seeking in Mois Zvonki recordings and transcript
+  accuracy not verified yet.
 - **Yutqazilganlar — built 2026-11-05** (Sotuv bo'limi → Yutqazilganlar,
   `?v=yutqazilgan`): `meta-webhook/amoLost.js` writes `amo_lost/{day}`
   every 10 minutes (lost deals since July: reason, group, stage reached,

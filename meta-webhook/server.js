@@ -131,6 +131,8 @@ const firstTask = require("./firstTask");
 const sms = require("./sms").create(db, { domain: MOIZVONKI_DOMAIN, keysRaw: process.env.MOIZVONKI_SMS_KEYS || "", contacts: crmContacts, firstTask });
 sms.register(app);
 const unclaimed = firstTask.create(db, { telegram: process.env.TELEGRAM_BOT_TOKEN ? require("./telegram").telegram : null });
+// AI ROP: 10 calls reviewed every evening, summary to the admins at 20:00 (callRop.js).
+const aiRop = require("./callRop").create(db, { telegram: process.env.TELEGRAM_BOT_TOKEN ? require("./telegram").telegram : null });
 const assistant = require("./assistant").register(app, db, hr, groups, marketing, chief, tasks, targetolog, content, recall, debts, amocrm, claims, leadTasks);
 const { ERP_LEADS_ON, slugify, findByPhone: findByPhoneIn, createLead, startLead, healLeadCounter } = require("./leads");
 const { pickOpenLead, callStaffEmail, matchStaff, dueIn, needsCallback, normalizePhone: normalizeCallPhone, talkedSeconds, tasksDoneByTalk, talkLabel, acceptByCall } = require("./callLeads");
@@ -655,6 +657,7 @@ app.listen(PORT, () => {
   if (leadTasks) leadTasks.start();
   taskLate.start();
   unclaimed.start();
+  aiRop.start();
   // LID counter (counters/leads) never behind the highest number in use.
   const heal = () => healLeadCounter(db).catch((e) => console.error("LID counter:", e.message));
   setTimeout(heal, 20e3);

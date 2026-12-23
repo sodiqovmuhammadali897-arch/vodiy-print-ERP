@@ -27,7 +27,7 @@ const chipCls = (on: boolean, mine = false) =>
     on ? "border-brand-500 bg-brand-500/10 text-brand-700" : mine ? "border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300" : "border-ink-200 text-ink-600 hover:bg-ink-50"
   }`;
 
-export default function SmsModal({ lead, onClose, onSent }: { lead: Lead; onClose: () => void; onSent: (msg: string) => void }) {
+export default function SmsModal({ lead, onClose, onSent, initialText }: { lead: Lead; onClose: () => void; onSent: (msg: string) => void; initialText?: string }) {
   const { user, isAdmin, isManagerAccount } = useAuth();
   const me = String(user?.email || "").toLowerCase();
   const owner = isAdmin && !isManagerAccount;
@@ -35,8 +35,9 @@ export default function SmsModal({ lead, onClose, onSent }: { lead: Lead; onClos
   const [mine, setMine] = useState<PersonalSmsTemplate[]>([]);
   const [status, setStatus] = useState<SmsStatus | null>(null);
   const [statusErr, setStatusErr] = useState("");
-  const [picked, setPicked] = useState<string>("");
-  const [text, setText] = useState("");
+  // A ready text from elsewhere (AI ROP's next step) starts as one's own.
+  const [picked, setPicked] = useState<string>(initialText ? "own" : "");
+  const [text, setText] = useState(initialText || "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   // The «save as template» panel: a new one, or editing my template `editId`.
