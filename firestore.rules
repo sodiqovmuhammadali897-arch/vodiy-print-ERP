@@ -384,6 +384,12 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow write: if false;
     }
+    // «Qayta buyurtma» (meta-webhook/reorder.js): the owner's list («all») and
+    // each seller's own ({email}); written by the server only.
+    match /reorder_lists/{id} {
+      allow read: if (isAdmin() && !isManagerAccount()) || (isStaff() && id == request.auth.token.email.lower());
+      allow write: if false;
+    }
     // Surilgan zadacha sababi va admin qarori (meta-webhook/postpones.js).
     match /amo_postpones/{id} {
       allow read, write: if false;

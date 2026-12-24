@@ -118,7 +118,10 @@ require("./photos").register(app, { db });
 // A wrong sign-in on the ERP page → the admins in Telegram (loginAlert.js).
 require("./loginAlert").create(db, { telegram: process.env.TELEGRAM_BOT_TOKEN ? require("./telegram").telegram : null }).register(app);
 // Eski mijozlarga qo'ng'iroq: each sales manager's daily list (recall.js).
-const recall = process.env.TELEGRAM_BOT_TOKEN ? require("./recall").create(db) : null;
+let reorder = null;
+const recall = process.env.TELEGRAM_BOT_TOKEN ? require("./recall").create(db, { onMark: () => reorder && reorder.soon() }) : null;
+// «Qayta buyurtma» page's lists (reorder.js).
+if (recall) reorder = require("./reorder").create(db, { load: recall.load, gapDays: recall.gapDays });
 // Qarz undirish: each sales manager's debts, daily (debts.js).
 const debts = recall ? require("./debts").create(db, { team: () => recall.managers("debts"), admins: recall.admins }) : null;
 // ERP lead tasks → Telegram reminders with buttons (leadTaskBot.js).
@@ -647,6 +650,7 @@ app.listen(PORT, () => {
   if (tasks) tasks.start();
   if (bonus) bonus.start();
   if (recall) recall.start();
+  if (reorder) reorder.start();
   // Xodimlar → «Bot unga nima bersin»: today's behaviour written once onto
   // staff that have no bot_tasks yet (botTasks.js).
   require("./botTasks")

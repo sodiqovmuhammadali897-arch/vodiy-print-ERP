@@ -277,6 +277,16 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   and «Qaytarsa bo'ladigan bitimlar» on top. `call-review.yml` still runs
   extra reviews by hand. Seeking in Mois Zvonki recordings and transcript
   accuracy not verified yet.
+- **Qayta buyurtma — built 2026-12-24** (mockup «boshla»):
+  `meta-webhook/reorder.js`: purchases = order days < 7 apart as one; gap =
+  median between them (14–365), one buy → `crm_settings/main.reorder_days`
+  (45, Sotuv → Sozlamalar); due = last + gap. The recall bot gives due ones
+  (due −5 … +90 days) before the oldest, with a «🔁 Qayta buyurtma vaqti»
+  card (what/how much, rhythm, line to say; ✅ 🕒 📵 🚫 Endi olmaydi —
+  `rc:X`, reason never). Lists `reorder_lists/all` (owner) and `/{seller
+  email}` (own; rules), hourly 08–20 and after a mark; page Sotuv bo'limi →
+  «Qayta buyurtma» (`crm/ReorderPage.tsx`, `lib/reorder.ts`), «+ Buyurtma».
+  `reorder-check.yml` (read only) prints counts.
 - **Yutqazilganlar — built 2026-11-05** (Sotuv bo'limi → Yutqazilganlar,
   `?v=yutqazilgan`): `meta-webhook/amoLost.js` writes `amo_lost/{day}`
   every 10 minutes (lost deals since July: reason, group, stage reached,

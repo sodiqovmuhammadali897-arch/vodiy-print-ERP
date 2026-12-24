@@ -1,6 +1,7 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Lock, Trash2 } from "lucide-react";
-import { updateOne, upsertOne } from "../../../lib/firestoreDb";
+import { subscribeOne, updateOne, upsertOne } from "../../../lib/firestoreDb";
+import NumInput from "../../../components/ui/NumInput";
 import { BUILTIN_MANUAL_KEYS, CRM_COLUMNS, CRM_TASK_TYPES, DEFAULT_STAGES, DEFAULT_TASK_TYPES, MANUAL_COLUMNS, ORDER_STAGE_KEYS } from "../../../lib/crm";
 import { CONTACT_TYPES, DEFAULT_CONTACT_TYPES } from "../../../lib/contacts";
 import { cleanCallLines, currentCallLines, DEFAULT_CALL_LINES, DEFAULT_SECTIONS, newKey, sectionLabel, type SectionKey, type StageSetting, type TypeSetting } from "../../../lib/crmSettings";
@@ -24,6 +25,9 @@ export default function CrmSettings({ crm }: { crm: CrmData }) {
   const [contactTypes, setContactTypes] = useState<TypeSetting[]>(() => CONTACT_TYPES.map((t) => ({ key: t.key, label: t.label, icon: t.icon })));
   const [lines, setLines] = useState<string[]>(() => currentCallLines());
   const [lineDraft, setLineDraft] = useState("");
+  // «Qayta buyurtma»: days for a customer who bought once (meta-webhook/reorder.js).
+  const [reorderDays, setReorderDays] = useState<number | null>(null);
+  useEffect(() => subscribeOne<{ reorder_days?: number }>("crm_settings", "main", (d) => setReorderDays((v) => v ?? (Number(d?.reorder_days) || 45))), []);
   const [moves, setMoves] = useState<Record<string, string>>({}); // removed stage → where its leads go
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -71,6 +75,7 @@ export default function CrmSettings({ crm }: { crm: CrmData }) {
         task_types: taskTypes.map((t) => ({ key: t.key, label: t.label.trim(), icon: t.icon.trim() || "•" })),
         contact_types: contactTypes.map((t) => ({ key: t.key, label: t.label.trim(), icon: t.icon.trim() || "📇" })),
         call_lines: cleanCallLines(lines),
+        ...(reorderDays ? { reorder_days: Math.min(365, Math.max(14, Math.round(reorderDays))) } : {}),
       });
       setMoves({});
       setMsg(`Saqlandi — hamma menejerlarda darhol ko'rinadi.${moved ? ` ${moved} ta lid yangi bosqichga o'tkazildi.` : ""}`);
@@ -223,6 +228,11 @@ export default function CrmSettings({ crm }: { crm: CrmData }) {
         </div>
         {!lines.length && <p className="mt-2 text-xs text-amber-600 dark:text-amber-300">Ro'yxat bo'sh — hamma liniyalar ERP'ga tushadi.</p>}
         <p className="mt-2 text-xs text-ink-500">O'zgarish «Saqlash»dan keyin 2 daqiqa ichida ishlaydi. Oldin tushgan qo'ng'iroqlar tarix sifatida qoladi.</p>
+      </Card>
+      <Card title="Qayta buyurtma" hint="Faqat bir marta olgan mijoz necha kundan keyin «vaqti keldi» bo'lsin. Ko'p olganlarga o'zining odatiy oralig'i ishlatiladi.">
+        <div className="flex items-center gap-2 text-sm text-ink-700">
+          <NumInput className="input w-24 py-1.5" value={reorderDays ?? 45} onValue={(n) => setReorderDays(n)} /> kun (14–365). «Saqlash»dan keyin bir soat ichida ro'yxatga o'tadi.
+        </div>
       </Card>
       <SmsSettings />
     </div>

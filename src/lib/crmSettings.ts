@@ -7,7 +7,7 @@ import { applyContactTypes } from "./contacts";
 
 export type StageSetting = { key: string; label: string; color: string };
 export type TypeSetting = { key: string; label: string; icon: string };
-export type SectionKey = "lidlar" | "zadachalar" | "qongiroqlar" | "tahlil" | "airop" | "kontaktlar" | "baza" | "sozlamalar";
+export type SectionKey = "lidlar" | "zadachalar" | "qongiroqlar" | "tahlil" | "airop" | "qayta" | "kontaktlar" | "baza" | "sozlamalar";
 export type CrmSettingsDoc = {
   stages?: StageSetting[];
   sections?: Partial<Record<SectionKey, string>>;
@@ -19,6 +19,8 @@ export type CrmSettingsDoc = {
   talk_target_min?: number;
   /** Mois Zvonki lines (last 4 digits) whose calls reach the ERP; missing = DEFAULT_CALL_LINES, [] = all (meta-webhook/callLines.js). */
   call_lines?: string[];
+  /** «Qayta buyurtma»: days for one-time buyers (meta-webhook/reorder.js), default 45. */
+  reorder_days?: number;
 };
 
 // 2026-12-11 (owner: «myzvonkidan faqat 3377 8855 yozuvlari yetarlik»; 1302 is
@@ -41,6 +43,7 @@ export const DEFAULT_SECTIONS: Record<SectionKey, string> = {
   qongiroqlar: "Qo'ng'iroqlar",
   tahlil: "Tahlil",
   airop: "AI ROP",
+  qayta: "Qayta buyurtma",
   kontaktlar: "Kontaktlar",
   baza: "Mijozlar bazasi",
   sozlamalar: "Sozlamalar",

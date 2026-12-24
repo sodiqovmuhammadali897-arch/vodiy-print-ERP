@@ -9,6 +9,8 @@
 // who, phone, what they bought last time and when, all their orders, and
 // what to offer now. The longest-silent customers come first; a customer
 // goes to the manager who sold to them before when that manager has room.
+// Since 2026-12-24 customers who are due to reorder (their own rhythm,
+// reorder.js) come before the oldest ones, with their own card.
 //
 // Under each customer: ✅ Buyurtma bo'ldi · 🕒 Keyinroq · ❌ Kerak emas ·
 // 📵 Javob bermadi. «Keyinroq» asks when, «Kerak emas» asks why. The
@@ -25,6 +27,7 @@ const { todayCode, customerName } = require("./shared");
 
 // At most this many a day per manager (one at a time; was 5 at once).
 const BT = require("./botTasks");
+const RO = require("./reorder");
 const PER_DAY = Number(process.env.RECALL_PER_DAY || 20);
 const START = process.env.RECALL_START || "2026-11-02";
 const SEND_AT = 9 * 60;
@@ -39,7 +42,7 @@ const CLOSED = new Set(["closed", "delivered", "cancelled"]);
 
 const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
 const LATER = { 1: "Ertaga", 3: "3 kundan keyin", 7: "1 haftadan keyin", 30: "1 oydan keyin" };
-const NO = { other: "Boshqadan oladi", notnow: "Hozir kerak emas", price: "Narx qimmat", closed: "Yopilgan / raqam yo'q" };
+const NO = { other: "Boshqadan oladi", notnow: "Hozir kerak emas", price: "Narx qimmat", closed: "Yopilgan / raqam yo'q", never: "Endi olmaydi" };
 const RESULT = { order: "✅ Buyurtma bo'ldi", later: "🕒 Keyinroq", no: "❌ Kerak emas", noanswer: "📵 Javob bermadi" };
 
 // ── days ──────────────────────────────────────────────────────────────
@@ -88,8 +91,9 @@ const customerStats = (orders, lines) => {
     if (!o.customer_id || o.is_draft || o.status === "cancelled") continue;
     const day = String(o.order_date || o.created_at || "").slice(0, 10);
     if (!day) continue;
-    const s = by.get(o.customer_id) || { count: 0, sum: 0, last: "", lastOrders: [], manager_id: null, manager_name: "", open: false };
+    const s = by.get(o.customer_id) || { count: 0, sum: 0, last: "", lastOrders: [], manager_id: null, manager_name: "", open: false, days: [] };
     s.count++;
+    s.days.push(day);
     s.sum += Number(o.total_amount || 0);
     if (!CLOSED.has(o.status)) s.open = true;
     if (day > s.last) {
@@ -117,7 +121,7 @@ const callState = (call, today) => {
     return call.next_day <= today ? { kind: "due", manager_id: call.manager_id, why: call.result } : { kind: "rest" };
   }
   if (call.result === "no") {
-    if (call.reason === "closed") return { kind: "rest" };
+    if (call.reason === "closed" || call.reason === "never") return { kind: "rest" };
     return daysBetween(call.day, today) >= NO_REST ? { kind: "free" } : { kind: "rest" };
   }
   return daysBetween(call.day, today) >= TALKED_REST ? { kind: "free" } : { kind: "rest" };
@@ -133,7 +137,7 @@ const whoNeedsNext = (team, todays, cap = PER_DAY) =>
     return !mine.some((c) => c.status === "sent") && mine.length < (m.cap || cap);
   });
 
-const planDay = ({ customers, stats, calls, managerIds, today, perDay = PER_DAY }) => {
+const planDay = ({ customers, stats, calls, managerIds, today, perDay = PER_DAY, gapDays = RO.DEFAULT_GAP }) => {
   const latest = new Map();
   for (const c of calls) {
     const cur = latest.get(c.customer_id);
@@ -149,11 +153,16 @@ const planDay = ({ customers, stats, calls, managerIds, today, perDay = PER_DAY 
 
   const callable = customers.filter((c) => (c.phone || c.extra_phone) && stats.has(c.id) && !stats.get(c.id).open);
   const due = [];
+  const again = []; // due to reorder
   const pool = [];
   for (const c of callable) {
     const st = callState(latest.get(c.id), today);
     if (st.kind === "due") due.push({ c, st });
-    else if (st.kind === "free" && daysBetween(stats.get(c.id).last, today) >= QUIET_DAYS) pool.push(c);
+    else if (st.kind === "free") {
+      const info = RO.reorderInfo(stats.get(c.id), today, gapDays);
+      if (RO.forBot(info)) again.push({ c, info });
+      else if (daysBetween(stats.get(c.id).last, today) >= QUIET_DAYS) pool.push(c);
+    }
   }
   const oldest = (a, b) => stats.get(a.id).last.localeCompare(stats.get(b.id).last) || stats.get(b.id).sum - stats.get(a.id).sum;
   due.sort((a, b) => oldest(a.c, b.c));
@@ -162,6 +171,14 @@ const planDay = ({ customers, stats, calls, managerIds, today, perDay = PER_DAY 
     if (!m) break;
     give(m, { customer_id: c.id, why: st.why });
   }
+  // Closest to their due day first, bigger buyers before smaller.
+  again.sort((a, b) => Math.abs(a.info.late) - Math.abs(b.info.late) || stats.get(b.c.id).sum - stats.get(a.c.id).sum);
+  for (const { c } of again) {
+    const own = stats.get(c.id).manager_id;
+    const m = room.get(own) > 0 ? own : roomiest();
+    if (!m) break;
+    give(m, { customer_id: c.id, why: "reorder" });
+  }
   pool.sort(oldest);
   for (const c of pool) {
     const own = stats.get(c.id).manager_id;
@@ -169,7 +186,7 @@ const planDay = ({ customers, stats, calls, managerIds, today, perDay = PER_DAY 
     if (!m) break;
     give(m, { customer_id: c.id, why: "old" });
   }
-  return { plan: out, waiting: pool.length + due.length - Object.values(out).reduce((t, l) => t + l.length, 0) };
+  return { plan: out, waiting: pool.length + due.length + again.length - Object.values(out).reduce((t, l) => t + l.length, 0) };
 };
 
 // ── messages ──────────────────────────────────────────────────────────
@@ -194,6 +211,34 @@ const customerText = (c, s, i, n, today, why) => {
     `💡 Taklif: ${seasonOffer(today)}${top ? `; o'tgan safar ${top} — yana kerakmi?` : ""}`,
   ].join("\n");
 };
+
+// The «Qayta buyurtma» card: what they bought, how often they buy, a line to say.
+const reorderText = (c, s, i, n, today, gapDays = RO.DEFAULT_GAP) => {
+  const who = c.company ? `${c.company}${customerName(c) !== c.company ? ` — ${customerName(c)}` : ""}` : customerName(c);
+  const info = RO.reorderInfo(s, today, gapDays);
+  const { product, qty } = RO.lastBought(s);
+  const what = product || "buyurtma";
+  return [
+    `🔁 Qayta buyurtma vaqti · ${i}/${n}`,
+    who,
+    `📞 ${[c.phone, c.extra_phone].filter(Boolean).join(", ")}`,
+    "",
+    `Oxirgi: ${qty ? `${qty.toLocaleString("ru-RU").replace(/\s/g, " ")} ta ` : ""}${what} · ${mln(s.lastTotal)} · ${dayLabel(s.last)}`,
+    info.own ? `Odatda har ~${info.gap} kunda oladi — ${info.elapsed} kun o'tdi` : `1 marta olgan — ${info.elapsed} kun o'tdi`,
+    `Jami: ${s.count} buyurtma · ${mln(s.sum)}`,
+    "",
+    `💬 «Assalomu alaykum! ${product ? `${product} tugab qolmadimi` : "Mahsulot tugab qolmadimi"}? O'tgan safargi dizaynda yana ${qty ? `${qty.toLocaleString("ru-RU").replace(/\s/g, " ")} ta ` : ""}tayyorlab beraylikmi?»`,
+  ].join("\n");
+};
+const textFor = (c, s, i, n, today, why, gapDays) => (why === "reorder" ? reorderText(c, s, i, n, today, gapDays) : customerText(c, s, i, n, today, why));
+
+const reorderButtons = (id) => ({
+  inline_keyboard: [
+    [{ text: "✅ Buyurtma beradi", callback_data: `rc:o:${id}` }, { text: "🕒 Keyinroq", callback_data: `rc:l:${id}` }],
+    [{ text: RESULT.noanswer, callback_data: `rc:a:${id}` }, { text: "🚫 Endi olmaydi", callback_data: `rc:X:${id}` }],
+  ],
+});
+const buttonsFor = (why, id) => (why === "reorder" ? reorderButtons(id) : resultButtons(id));
 
 const resultButtons = (id) => ({
   inline_keyboard: [
@@ -248,7 +293,7 @@ const summaryText = (day, rows, totals) => {
 };
 
 // ── the module ────────────────────────────────────────────────────────
-const create = (db) => {
+const create = (db, { onMark = null } = {}) => {
   const col = db.collection("recall_calls");
   const days = db.collection("recall_days");
   const all = async (name) => (await db.collection(name).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -272,10 +317,16 @@ const create = (db) => {
       .filter((s) => s.telegram_chat_id && !s.report_manager_id)
       .map((s) => Number(s.telegram_chat_id));
 
+  // Sozlamalar → «Qayta buyurtma»: the gap for one-time buyers.
+  const gapDays = async () => {
+    const s = await db.collection("crm_settings").doc("main").get().catch(() => null);
+    const n = Number(s && s.exists && s.data().reorder_days);
+    return n >= 14 && n <= 365 ? n : RO.DEFAULT_GAP;
+  };
   const load = async (today) => {
-    const [customers, orders, lines, calls] = await Promise.all([all("customers"), all("orders"), all("order_products"), all("recall_calls")]);
+    const [customers, orders, lines, calls, gap] = await Promise.all([all("customers"), all("orders"), all("order_products"), all("recall_calls"), gapDays()]);
     const stats = customerStats(orders, lines);
-    return { customers, stats, calls, byId: new Map(customers.map((c) => [c.id, c])), today };
+    return { customers, stats, calls, orders, byId: new Map(customers.map((c) => [c.id, c])), today, gapDays: gap };
   };
 
   // Today's messages. `preview` sends them to the given chats instead,
@@ -301,7 +352,7 @@ const create = (db) => {
       for (const chat of chats) await telegram("sendMessage", { chat_id: chat, text: preview ? `🧪 SINOV · ${m.name}\n\n${head}` : head }).catch(() => undefined);
       for (const [i, item] of list.entries()) {
         const c = data.byId.get(item.customer_id);
-        const text = customerText(c, data.stats.get(c.id), i + 1, list.length, today, item.why);
+        const text = textFor(c, data.stats.get(c.id), i + 1, list.length, today, item.why, data.gapDays);
         if (preview) {
           for (const chat of chats) await telegram("sendMessage", { chat_id: chat, text }).catch(() => undefined);
           continue;
@@ -311,7 +362,7 @@ const create = (db) => {
         await col.doc(id).set(doc);
         // A carried or due customer's earlier call is now handled by this one.
         for (const old of data.calls.filter((x) => x.customer_id === c.id && x.status === "sent" && x.day < today)) await col.doc(old.id).update({ status: "carried" });
-        const r = await telegram("sendMessage", { chat_id: m.chat, text, reply_markup: resultButtons(id) }).catch(() => null);
+        const r = await telegram("sendMessage", { chat_id: m.chat, text, reply_markup: buttonsFor(item.why, id) }).catch(() => null);
         if (r && r.result) await col.doc(id).update({ message_id: r.result.message_id });
         sent++;
       }
@@ -353,7 +404,7 @@ const create = (db) => {
         }
         const c = data.byId.get(item.customer_id);
         const id = `${today}_${c.id}`;
-        const text = customerText(c, data.stats.get(c.id), n + 1, m.cap || PER_DAY, today, item.why);
+        const text = textFor(c, data.stats.get(c.id), n + 1, m.cap || PER_DAY, today, item.why, data.gapDays);
         const doc = { day: today, customer_id: c.id, customer_name: c.company || customerName(c), manager_id: m.manager_id, manager_name: m.name, staff_email: m.email, chat_id: m.chat, why: item.why, status: "sent", text, sent_at: new Date().toISOString() };
         try {
           await col.doc(id).create(doc);
@@ -366,7 +417,7 @@ const create = (db) => {
             chat_id: m.chat,
             text: `Assalomu alaykum, ${m.first || m.name}!\n☎️ Bugungi eski mijozlar bittadan keladi. Qo'ng'iroq qilib, natijani tugma bilan belgilang — keyingisi darhol keladi (bugun ko'pi bilan ${m.cap || PER_DAY} ta).`,
           }).catch(() => undefined);
-        const r = await telegram("sendMessage", { chat_id: m.chat, text, reply_markup: resultButtons(id) }).catch(() => null);
+        const r = await telegram("sendMessage", { chat_id: m.chat, text, reply_markup: buttonsFor(item.why, id) }).catch(() => null);
         if (r && r.result) await col.doc(id).update({ message_id: r.result.message_id });
         sent++;
       }
@@ -421,7 +472,7 @@ const create = (db) => {
   const handleCallback = async (cq) => {
     const chatId = cq.message && cq.message.chat && cq.message.chat.id;
     const answer = (text) => telegram("answerCallbackQuery", { callback_query_id: cq.id, ...(text ? { text } : {}) });
-    const m = (cq.data || "").match(/^rc:([olnaLNb]):([\w-]+)(?::(\w+))?$/);
+    const m = (cq.data || "").match(/^rc:([olnaLNbX]):([\w-]+)(?::(\w+))?$/);
     if (!m || !chatId) return answer();
     const [, act, id, arg] = m;
     const ref = col.doc(id);
@@ -432,7 +483,7 @@ const create = (db) => {
     const edit = (text, markup) => telegram("editMessageText", { chat_id: chatId, message_id: cq.message.message_id, text, ...(markup ? { reply_markup: markup } : {}) });
     if (act === "l") return Promise.all([answer(), edit(`${call.text}\n\n🕒 Qachon qayta qo'ng'iroq qilay?`, laterButtons(id))]);
     if (act === "n") return Promise.all([answer(), edit(`${call.text}\n\n❌ Sababi?`, noButtons(id))]);
-    if (act === "b") return Promise.all([answer(), edit(call.text, resultButtons(id))]);
+    if (act === "b") return Promise.all([answer(), edit(call.text, buttonsFor(call.why, id))]);
 
     const now = new Date().toISOString();
     const done = { status: "done", result_at: now };
@@ -440,12 +491,14 @@ const create = (db) => {
     else if (act === "a") Object.assign(done, { result: "noanswer", next_day: addDays(call.day, NOANSWER_BACK) });
     else if (act === "L" && LATER[arg]) Object.assign(done, { result: "later", next_day: addDays(todayCode(), Number(arg)) });
     else if (act === "N" && NO[arg]) Object.assign(done, { result: "no", reason: arg });
+    else if (act === "X") Object.assign(done, { result: "no", reason: "never" });
     else return answer();
     const next = { ...call, ...done };
     await ref.update(done);
     await db.collection("customer_notes").add({ customer_id: call.customer_id, author_email: call.staff_email || "", author_name: call.manager_name || "", text: noteText(next), created_at: now });
     await answer(RESULT[next.result]);
     await edit(`${call.text}\n\n${resultLine(next)} — ${hm(now)}`);
+    if (onMark) onMark();
     // Marked → the next customer right away (in working hours).
     const today = todayCode();
     if (call.day === today && tashkentMinutes() >= SEND_AT && tashkentMinutes() < SUMMARY_AT && (await workday(today)))
@@ -459,7 +512,7 @@ const create = (db) => {
   };
   const stop = () => clearInterval(timer);
 
-  return { start, stop, tick, sendDay, sendNext, sendSummary, handleCallback, managers, admins };
+  return { start, stop, tick, sendDay, sendNext, sendSummary, handleCallback, managers, admins, load, gapDays };
 };
 
 // The one-time start message (the owner, 2026-11-20).
@@ -473,4 +526,4 @@ const startText = (first, open) =>
     .filter(Boolean)
     .join("\n\n");
 
-module.exports = { PER_DAY, create, planDay, whoNeedsNext, startText, customerStats, callState, customerText, summaryText, seasonOffer, addDays };
+module.exports = { PER_DAY, create, planDay, whoNeedsNext, startText, customerStats, callState, customerText, reorderText, summaryText, seasonOffer, addDays };

@@ -1,0 +1,44 @@
+name: Qayta buyurtma — check (read only)
+
+# Run by hand: what the server wrote to reorder_lists (meta-webhook/reorder.js)
+# — row counts by state and seller, and this month's repeat buys. Counts only,
+# no customer names or phones. Reads only.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reorder lists
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          command_timeout: 5m
+          script: |
+            cat > /tmp/vp-reorder.js <<'JS'
+            const admin = require("/opt/meta-webhook/node_modules/firebase-admin");
+            admin.initializeApp({ credential: admin.credential.cert(require("/opt/meta-webhook/service-account.json")) });
+            const db = admin.firestore();
+            (async () => {
+              const snap = await db.collection("reorder_lists").get();
+              if (snap.empty) return console.log("reorder_lists is empty — the server has not written yet");
+              for (const d of snap.docs) {
+                const x = d.data();
+                const by = {};
+                for (const r of x.rows || []) by[r.state] = (by[r.state] || 0) + 1;
+                const own = (x.rows || []).filter((r) => r.own).length;
+                const name = d.id === "all" ? "all" : (x.rows || [])[0]?.seller || "seller";
+                console.log(`${name}: updated ${x.updated_at} · rows=${(x.rows || []).length} (2+ buys ${own}) · ${JSON.stringify(by)} · repeat this month ${x.returned?.n} / ${Math.round((x.returned?.sum || 0) / 1e5) / 10} mln`);
+              }
+              const all = (await db.collection("reorder_lists").doc("all").get()).data() || {};
+              const bySeller = {};
+              for (const r of all.rows || []) bySeller[r.seller || "-"] = (bySeller[r.seller || "-"] || 0) + 1;
+              console.log("by seller:", JSON.stringify(bySeller));
+              process.exit(0);
+            })().catch((e) => { console.error(e.message); process.exit(1); });
+            JS
+            node /tmp/vp-reorder.js; rm -f /tmp/vp-reorder.js
