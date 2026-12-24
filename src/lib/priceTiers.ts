@@ -28,3 +28,16 @@ export const tierCostFor = (tiers: CostTier[], quantity: number): number => {
 
 export const sortTiers = <T extends { min_qty: number }>(tiers: T[]): T[] =>
   [...tiers].sort((a, b) => a.min_qty - b.min_qty);
+
+// A catalog product's price for a quantity (its first tier below the
+// minimum), and the next step where it gets cheaper — used by the
+// commercial offer (2026-12-24: it kept the first tier's price for any
+// quantity).
+export const catalogQuote = (product: { base_price?: number; price_tiers?: PriceTier[] } | null | undefined, quantity: number) => {
+  const tiers = sortTiers(product?.price_tiers || []);
+  if (!tiers.length) return product ? { price: Number(product.base_price) || 0, from: 0, min: 0, next: null as PriceTier | null } : null;
+  const price = tierPriceFor(tiers, quantity);
+  const from = [...tiers].reverse().find((t) => quantity >= t.min_qty)?.min_qty ?? tiers[0].min_qty;
+  const next = tiers.find((t) => t.min_qty > Math.max(quantity, tiers[0].min_qty) && t.price < price) || null;
+  return { price, from, min: tiers[0].min_qty, next };
+};

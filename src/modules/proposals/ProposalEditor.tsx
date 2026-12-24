@@ -17,7 +17,8 @@ import type {
   Proposal,
   ProposalItem,
 } from "../../lib/types";
-import { formatMoney } from "../../lib/format";
+import { formatMoney, groupDigits } from "../../lib/format";
+import { catalogQuote } from "../../lib/priceTiers";
 import ProposalPreview from "./ProposalPreview";
 import { exportProposalPdf, exportProposalPng } from "./exportProposal";
 import { useAuth } from "../../lib/AuthContext";
@@ -157,6 +158,8 @@ export default function ProposalEditor() {
       recompute({ ...p, items: p.items.filter((_, idx) => idx !== i) }),
     );
 
+  const productOf = (it: ProposalItem) => (it.product_id ? products.find((p) => p.id === it.product_id) || null : null);
+
   const pickProduct = (index: number, productId: string) => {
     const prod = products.find((p) => p.id === productId);
     if (!prod) return;
@@ -164,8 +167,17 @@ export default function ProposalEditor() {
       product_id: prod.id,
       name: prod.name,
       unit: prod.unit,
-      price: Number(prod.base_price),
+      price: catalogQuote(prod, Number(proposal.items[index]?.quantity) || 0)!.price,
+      price_manual: false,
     });
+  };
+
+  // The catalog's price follows the quantity unless one was typed by hand.
+  const setQuantity = (index: number, quantity: number) => {
+    const it = proposal.items[index];
+    const prod = it ? productOf(it) : null;
+    const quote = prod?.price_tiers?.length && !it.price_manual ? catalogQuote(prod, quantity) : null;
+    setItem(index, quote ? { quantity, price: quote.price } : { quantity });
   };
 
   const save = async () => {
@@ -389,7 +401,7 @@ export default function ProposalEditor() {
                           setProposal((p) => {
                             const items = p.items.map((item, idx) => {
                               if (idx !== i) return item;
-                              const { product_id: _drop, ...rest } = item;
+                              const { product_id: _drop, price_manual: _manual, ...rest } = item;
                               return {
                                 ...rest,
                                 name: val,
@@ -420,9 +432,7 @@ export default function ProposalEditor() {
                     <NumInput
                       className="input"
                       value={it.quantity}
-                      onValue={(n) =>
-                        setItem(i, { quantity: n })
-                      }
+                      onValue={(n) => setQuantity(i, n)}
                     />
                   </div>
                   <div className="col-span-4 md:col-span-3">
@@ -430,9 +440,9 @@ export default function ProposalEditor() {
                     <NumInput
                       className="input"
                       value={it.price}
-                      onValue={(n) =>
-                        setItem(i, { price: n })
-                      }
+                      onValue={(n) => {
+                        if (n !== Number(it.price)) setItem(i, { price: n, price_manual: true });
+                      }}
                     />
                   </div>
                   <div className="col-span-12 md:col-span-1 flex items-end justify-end">
@@ -443,6 +453,32 @@ export default function ProposalEditor() {
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
+                  {(() => {
+                    const prod = productOf(it);
+                    const q = prod?.price_tiers?.length ? catalogQuote(prod, Number(it.quantity) || 0) : null;
+                    if (!q) return null;
+                    return (
+                      <div className="col-span-12 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-500">
+                        {Number(it.quantity) < q.min ? (
+                          <span>Eng kam tiraj: {groupDigits(q.min)} ta</span>
+                        ) : (
+                          <span>
+                            Katalog: {groupDigits(q.from)} tadan {formatMoney(q.price)}
+                          </span>
+                        )}
+                        {q.next && (
+                          <span className="text-emerald-700">
+                            {groupDigits(q.next.min_qty)} tadan {formatMoney(q.next.price)}
+                          </span>
+                        )}
+                        {Number(it.price) !== q.price && (
+                          <button type="button" className="font-semibold text-brand-600" onClick={() => setItem(i, { price: q.price, price_manual: false })}>
+                            Katalog narxini qo'yish
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
                   <div className="col-span-12 text-right text-xs font-semibold text-ink-600">
                     Jami: {formatMoney(it.total)}
                   </div>

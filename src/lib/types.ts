@@ -314,6 +314,8 @@ export type ProposalItem = {
   quantity: number;
   price: number;
   total: number;
+  // The price was typed by hand: the quantity no longer changes it.
+  price_manual?: boolean;
 };
 
 export type Proposal = {
