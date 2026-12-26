@@ -229,6 +229,9 @@ export type Product = {
   product_code: string;
   image_url: string;
   min_order_qty: number;
+  // «Qulay narx»: min_qty of the price tier shown on the customer sheet
+  // as the advertised deal; null/absent = not shown.
+  best_qty?: number | null;
   lead_time_days: number;
   size_spec: string; // physical size, e.g. "A5 (148x210mm)" — distinct from Textil `sizes`
   material: string;

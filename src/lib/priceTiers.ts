@@ -41,3 +41,11 @@ export const catalogQuote = (product: { base_price?: number; price_tiers?: Price
   const next = tiers.find((t) => t.min_qty > Math.max(quantity, tiers[0].min_qty) && t.price < price) || null;
   return { price, from, min: tiers[0].min_qty, next };
 };
+
+// «Qulay narx» (2026-12-26): the tier the admin marked to advertise on the
+// customer price sheet («Qulay narx: 1000 donadan — 1 dona 4 900 so'm»).
+// null when nothing is marked or the marked tier was removed.
+export const bestOfferTier = (tiers: PriceTier[] | undefined, bestQty: number | null | undefined): PriceTier | null => {
+  if (!bestQty || bestQty <= 0) return null;
+  return (tiers || []).find((t) => t.min_qty === bestQty && t.price > 0) || null;
+};

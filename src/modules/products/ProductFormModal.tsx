@@ -33,6 +33,7 @@ type FormState = {
   productCode: string;
   imageUrl: string;
   minOrderQty: number;
+  bestQty: number;
   leadTimeDays: number;
   isActive: boolean;
   sizeSpec: string;
@@ -59,6 +60,7 @@ const emptyForm = (): FormState => ({
   productCode: "",
   imageUrl: "",
   minOrderQty: 0,
+  bestQty: 0,
   leadTimeDays: 0,
   isActive: true,
   sizeSpec: "",
@@ -114,6 +116,7 @@ export default function ProductFormModal({
         productCode: product ? source.product_code || "" : "",
         imageUrl: source.image_url || "",
         minOrderQty: source.min_order_qty || 0,
+        bestQty: source.best_qty || 0,
         leadTimeDays: source.lead_time_days || 0,
         isActive: source.is_active !== false,
         sizeSpec: source.size_spec || "",
@@ -232,6 +235,7 @@ export default function ProductFormModal({
         product_code: form.productCode.trim(),
         image_url: form.imageUrl.trim(),
         min_order_qty: form.minOrderQty,
+        best_qty: validRows.some((t) => t.min_qty === form.bestQty && t.price > 0) ? form.bestQty : null,
         lead_time_days: form.leadTimeDays,
         is_active: form.isActive,
         size_spec: form.sizeSpec.trim(),
@@ -571,6 +575,24 @@ export default function ProductFormModal({
           <p className="mt-2 text-xs text-ink-500">
             Masalan: 1 dan → 5000 so'm, 10 dan → 4500 so'm, 100 dan → 4000 so'm
           </p>
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3">
+            <label className="label text-amber-800">⭐ Qulay narx (mijoz narx varag'ida ko'rinadi)</label>
+            <select
+              className="input"
+              value={form.bestQty || 0}
+              onChange={(e) => setForm((f) => ({ ...f, bestQty: Number(e.target.value) }))}
+            >
+              <option value={0}>Ko'rsatilmasin</option>
+              {sortTiers(tiers.filter((t) => t.min_qty > 0 && t.price > 0)).map((t) => (
+                <option key={t.min_qty} value={t.min_qty}>
+                  {t.min_qty} {form.unit || "dona"}dan — 1 {form.unit || "dona"} {t.price.toLocaleString("ru-RU")} so'm
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-amber-800/80">
+              Mijozga «Qulay narx: 1000 donadan boshlanadi — 4 900 so'mdan» deb chiqadi. Kerakli tiraj yo'q bo'lsa — yuqorida pog'ona qo'shing.
+            </p>
+          </div>
           {canCost && (
             <>
               <p className="mt-1 text-xs text-ink-500">
