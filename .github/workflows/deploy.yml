@@ -359,6 +359,8 @@ jobs:
             GEMINI_API_KEY=$GEMINI_API_KEY
             META_AD_ACCOUNT_ID=$META_AD_ACCOUNT_ID
             AI_ROP=${{ vars.AI_ROP || '' }}
+            PORTFOLIO=${{ vars.PORTFOLIO || '' }}
+            PORTFOLIO_TIME=${{ vars.PORTFOLIO_TIME || '' }}
             AI_ROP_COUNT=${{ vars.AI_ROP_COUNT || '' }}
             META_PAGE_ID=${{ vars.META_PAGE_ID || '' }}
             AI_AGENTS=${{ vars.AI_AGENTS || 'staffbot,bosh,instagram,targetolog' }}

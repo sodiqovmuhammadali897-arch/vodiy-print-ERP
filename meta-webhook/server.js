@@ -136,7 +136,9 @@ sms.register(app);
 const unclaimed = firstTask.create(db, { telegram: process.env.TELEGRAM_BOT_TOKEN ? require("./telegram").telegram : null });
 // AI ROP: 10 calls reviewed every evening, summary to the admins at 20:00 (callRop.js).
 const aiRop = require("./callRop").create(db, { telegram: process.env.TELEGRAM_BOT_TOKEN ? require("./telegram").telegram : null });
-const assistant = require("./assistant").register(app, db, hr, groups, marketing, chief, tasks, targetolog, content, recall, debts, amocrm, claims, leadTasks);
+// The portfolio channel: a video for the owner to approve at 17:30 (portfolio.js).
+const portfolio = process.env.TELEGRAM_BOT_TOKEN && process.env.PORTFOLIO !== "off" ? require("./portfolio").create(db) : null;
+const assistant = require("./assistant").register(app, db, hr, groups, marketing, chief, tasks, targetolog, content, recall, debts, amocrm, claims, leadTasks, portfolio);
 const { ERP_LEADS_ON, slugify, findByPhone: findByPhoneIn, createLead, startLead, healLeadCounter } = require("./leads");
 const { pickOpenLead, callStaffEmail, matchStaff, dueIn, needsCallback, normalizePhone: normalizeCallPhone, talkedSeconds, tasksDoneByTalk, talkLabel, acceptByCall } = require("./callLeads");
 // Calls open ERP leads (the ERP's CRM, phase 2) on their own switch, so the
@@ -662,6 +664,7 @@ app.listen(PORT, () => {
   taskLate.start();
   unclaimed.start();
   aiRop.start();
+  if (portfolio) portfolio.start();
   // LID counter (counters/leads) never behind the highest number in use.
   const heal = () => healLeadCounter(db).catch((e) => console.error("LID counter:", e.message));
   setTimeout(heal, 20e3);
