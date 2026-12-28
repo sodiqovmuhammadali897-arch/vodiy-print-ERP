@@ -482,7 +482,8 @@ function StaffFormModal({ open, onClose, staff, managers, onSaved }: FormProps) 
           </p>
           {reportManagerId && (
             <div className="mt-2 space-y-1.5 rounded-xl bg-ink-50 p-3">
-              <div className="text-xs font-semibold text-ink-700">Buyurtmalar, Bosh sahifa va Hisobotda ko'rsin:</div>
+              <div className="text-xs font-semibold text-ink-700">Buyurtmalar va Hisobotda ko'rsin:</div>
+              <div className="text-[11px] text-ink-500">Bosh sahifada sotuv menejeri doim faqat o'zinikini ko'radi.</div>
               <label className="flex items-start gap-2 text-sm">
                 <input type="radio" className="mt-1" checked={ordersScope === "own"} onChange={() => setOrdersScope("own")} />
                 <span>

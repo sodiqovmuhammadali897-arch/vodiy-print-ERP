@@ -79,7 +79,7 @@ export default function SalesToday() {
     <section className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-display text-lg font-bold text-ink-900">{owner && !who ? "Bugungi sotuv — jamoa" : "Bugungi sotuv"}</h2>
+          <h2 className="font-display text-lg font-bold text-ink-900">{owner ? (who ? "Bugungi sotuv" : "Bugungi sotuv — jamoa") : "Bugungi sotuvim"}</h2>
           <p className="text-xs text-ink-500">Qo'ng'iroqlar (Mois Zvonki) — har 2 daqiqada yangilanadi. Zadachalar: Sotuv bo'limi → Zadachalar.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

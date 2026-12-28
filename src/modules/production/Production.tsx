@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { CheckCircle2, Lock, PackageCheck, Printer, Search, X } from "lucide-react";
 import { listAll, subscribeAll, updateOne } from "../../lib/firestoreDb";
 import type { Brand, Holiday, Order, OrderFile, OrderProduct, OrderStatus } from "../../lib/types";
 import type { Staff } from "../../lib/permissions";
-import { ORDER_CLOSED_STATUSES, PRODUCTION_COMPANIES, PRODUCTION_LINE_STATUSES, deadlineDone } from "../../lib/orderConstants";
+import { PRODUCTION_COMPANIES, PRODUCTION_LINE_STATUSES } from "../../lib/orderConstants";
 import { useAuth } from "../../lib/AuthContext";
-import { deadlineInfo } from "../../lib/workingDays";
 import { formatDate } from "../../lib/format";
 import {
   NO_PRINTER,
+  buildProdRows,
   byColor,
   dueText,
   needsPrinter,
@@ -17,7 +17,7 @@ import {
   prodVisible,
   tabCounts,
   type ProdFilters,
-  type ProdRow,
+  type ProdLine,
   type ProdTile,
 } from "../../lib/productionBoard";
 import AsyncState from "../../components/ui/AsyncState";
@@ -31,7 +31,8 @@ import ProductionBadge from "../../components/ui/ProductionBadge";
 // the product (plain blue links), and a right panel for the line. No
 // customer name, phone or price is read or shown here. The brand is shown
 // (2026-12-09, the owner: «brend degan ustun ham qo'sh») — the logo is printed.
-type Row = ProdRow & { product: OrderProduct; order: Order };
+type Row = ProdLine;
+const URL_TILES: ProdTile[] = ["late", "soon", "ready"];
 
 const TONE: Record<string, string> = { rose: "text-rose-600", amber: "text-amber-700", emerald: "text-emerald-700", "": "text-ink-400" };
 
@@ -47,8 +48,13 @@ export default function Production() {
   const [files, setFiles] = useState<OrderFile[]>([]);
   const [printers, setPrinters] = useState<Staff[]>([]);
   const [loading, setLoading] = useState(true);
-  const [f, setF] = useState<ProdFilters>({ tile: "all", tab: "all", category: "", company: "", printer: "", q: "" });
-  const [openId, setOpenId] = useState<string | null>(null);
+  // ?f=late|soon|ready and ?open=<line id> come from the Bosh sahifa's tiles and rows.
+  const [params] = useSearchParams();
+  const [f, setF] = useState<ProdFilters>(() => {
+    const tile = URL_TILES.find((t) => t === params.get("f")) || "all";
+    return { tile, tab: "all", category: "", company: "", printer: "", q: "" };
+  });
+  const [openId, setOpenId] = useState<string | null>(() => params.get("open"));
 
   useEffect(() => {
     let cancelled = false;
@@ -77,7 +83,6 @@ export default function Production() {
     };
   }, []);
 
-  const ordersMap = useMemo(() => new Map(orders.map((o) => [o.id, o])), [orders]);
   const brandsMap = useMemo(() => new Map(brands.map((b) => [b.id, b])), [brands]);
   const brandOf = (o: Order) => (o.brand_id ? brandsMap.get(o.brand_id) || null : null);
   const filesOf = useMemo(() => {
@@ -88,28 +93,10 @@ export default function Production() {
   // A file saved before per-product files existed has no product_position — it shows on every line.
   const lineFiles = (p: OrderProduct) => (filesOf.get(p.order_id) || []).filter((x) => x.product_position === p.position || x.product_position == null);
 
-  const rows = useMemo<Row[]>(() => {
-    const out: Row[] = [];
-    for (const product of products) {
-      const order = ordersMap.get(product.order_id);
-      if (!order || ORDER_CLOSED_STATUSES.includes(order.status)) continue;
-      const dl = deadlineDone(order.status) ? null : deadlineInfo(order.deadline, holidays);
-      out.push({
-        id: product.id,
-        product,
-        order,
-        status: product.production_status || "new",
-        category: product.category || "",
-        company: product.production_company || "",
-        printer: product.assigned_printer_email || "",
-        overdue: !!dl?.overdue,
-        daysLeft: dl ? (dl.overdue ? -dl.days : dl.days) : null,
-        deadline: order.deadline || null,
-        text: `${order.order_number || ""} ${product.product_name || ""} ${(order.brand_id && brandsMap.get(order.brand_id)?.name) || ""}`,
-      });
-    }
-    return out;
-  }, [products, ordersMap, holidays, brandsMap]);
+  const rows = useMemo<Row[]>(
+    () => buildProdRows(products, orders, holidays, (id) => brandsMap.get(id)?.name || ""),
+    [products, orders, holidays, brandsMap],
+  );
 
   const counts = useMemo(() => prodCounts(rows), [rows]);
   const tabs = useMemo(() => tabCounts(rows), [rows]);
