@@ -1555,6 +1555,17 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   only = own lines; neither = banner + Ish kunlari), no sums or customer
   names; tiles open `/production?f=…`. UI only — Buyurtmalar still shows
   sums to anyone with orders view.
+- **Portfolio channel — 2026-12-28** (owner: «botdan yuborasan, tasdiqlasam
+  ishga olasan, har kuni 17:30da video»; Telegram «Vodiy Print Portfolio»).
+  `meta-webhook/portfolio.js`: at 17:30 the owner (admin, not a manager
+  account) gets the next queued video with «✅ Kanalga chiqar / ⏭ Boshqasi /
+  🗑 O'chirish»; only an approved one is posted; one waiting is asked again
+  the next day. Queue `portfolio_queue`; videos from
+  `meta-webhook/portfolio-media/` + `list.json` (1080p, caption) and from the
+  owner's videos sent to the bot with a caption starting «portfolio»;
+  `/video` = next one now. Linked by making the bot channel admin or
+  forwarding a channel post. `PORTFOLIO=off`, `PORTFOLIO_TIME`. First two:
+  vizitka, atlas lenta.
 - **Still to build for sales control:** weekly ranking.
   Proposal tracking was dropped by the owner on 2026-11-04: «tijorat
   taklifi shart emas».

@@ -436,7 +436,7 @@ const handleQuestion = async (db, { chatId, threadId = null, replyTo, text, cont
   return { reply, pending: ctx.pending, files: ctx.files.map((f) => f.filename) };
 };
 
-const register = (app, db, hr = null, groups = null, marketing = null, chief = null, tasks = null, ads = null, content = null, recall = null, debts = null, amo = null, claims = null, leadTasks = null) => {
+const register = (app, db, hr = null, groups = null, marketing = null, chief = null, tasks = null, ads = null, content = null, recall = null, debts = null, amo = null, claims = null, leadTasks = null, portfolio = null) => {
   const configured = Boolean(BOT_TOKEN && ANTHROPIC_API_KEY && ALLOWED_CHATS.size > 0);
   if (!configured) {
     console.log("Hisobchi bot: TELEGRAM_BOT_TOKEN / ANTHROPIC_API_KEY / ASSISTANT_CHAT_IDS not all set — not enabled.");
@@ -515,12 +515,20 @@ const register = (app, db, hr = null, groups = null, marketing = null, chief = n
     if (req.get("X-Telegram-Bot-Api-Secret-Token") !== WEBHOOK_SECRET) return res.sendStatus(401);
     res.sendStatus(200); // ack first; Telegram retries slow webhooks
 
+    // The bot made admin of the portfolio channel (portfolio.js).
+    if (req.body?.my_chat_member) {
+      if (portfolio) await portfolio.handleMember(req.body.my_chat_member).catch((err) => console.error("Portfolio link failed", err));
+      return;
+    }
+
     if (req.body?.callback_query) {
       try {
         const data = req.body.callback_query.data || "";
         // Task buttons live in employees' private chats (tasks.js).
         if (tasks && /^task:/.test(data)) await tasks.handleCallback(req.body.callback_query);
         else if (/^rem:/.test(data)) await reminders.handleCallback(req.body.callback_query);
+        // «Kanalga chiqar» for the portfolio video (portfolio.js).
+        else if (portfolio && /^pf:/.test(data)) await portfolio.handleCallback(req.body.callback_query);
         else if (/^pp:/.test(data)) await postpones.handleCallback(req.body.callback_query);
         // Eski mijozlarga qo'ng'iroq: the manager's result buttons (recall.js).
         // Tushlikdan qaytdim: «✅ Ishxonadaman» (hr.js / lunch.js).
@@ -545,6 +553,14 @@ const register = (app, db, hr = null, groups = null, marketing = null, chief = n
     const msg = req.body?.channel_post || req.body?.message;
     const text = msg?.text?.trim();
     if (msg?.chat?.type === "private") {
+      // Portfolio: a queued video, /video, or a forwarded channel post.
+      if (portfolio && !msg.from?.is_bot) {
+        const handled = await portfolio.handlePrivateMessage(msg).catch((err) => {
+          console.error("Portfolio message failed", err);
+          return false;
+        });
+        if (handled) return;
+      }
       // The reason for a put-off amoCRM task (postpones.js), then
       // ⏰ Eslatma: its buttons and the steps of setting one (reminders.js).
       if (text && !msg.from?.is_bot) {
@@ -730,7 +746,7 @@ const register = (app, db, hr = null, groups = null, marketing = null, chief = n
     const data = await telegram("setWebhook", {
       url,
       secret_token: WEBHOOK_SECRET,
-      allowed_updates: ["message", "channel_post", "callback_query"],
+      allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"],
       drop_pending_updates: true,
     });
     if (data.ok) console.log(`Hisobchi bot webhook set: ${url} (chats: ${[...ALLOWED_CHATS].join(", ")}, model ${MODEL})`);
