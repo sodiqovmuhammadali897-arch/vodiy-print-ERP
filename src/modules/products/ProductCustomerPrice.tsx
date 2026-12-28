@@ -3,7 +3,7 @@ import { weightLabel } from "./ProductSpecs";
 import { ImageOff, Mail, MapPin, Phone, Send } from "lucide-react";
 import type { CompanySettings, Product } from "../../lib/types";
 import type { QuantityQuote } from "../../lib/priceCalculations";
-import { sortTiers } from "../../lib/priceTiers";
+import { bestOfferTier, sortTiers } from "../../lib/priceTiers";
 import { formatDate, formatMoney } from "../../lib/format";
 import { sortedSizes } from "../../lib/orderConstants";
 
@@ -12,6 +12,8 @@ type Props = {
   company: CompanySettings | null;
   quantity: number;
   quote: QuantityQuote | null;
+  // «Qulay narx» line click → set the sheet's quantity (not drawn in PNG/PDF/print)
+  onPickQty?: (qty: number) => void;
 };
 
 // Customer-facing price sheet. Deliberately reads only price_tiers,
@@ -19,8 +21,33 @@ type Props = {
 // cost, margin, or vendor data, so there is nothing sensitive to leak even
 // if this component is exported to PNG/PDF or printed.
 const ProductCustomerPrice = forwardRef<HTMLDivElement, Props>(
-  ({ product, company, quantity, quote }, ref) => {
+  ({ product, company, quantity, quote, onPickQty }, ref) => {
     const tiers = sortTiers(product.price_tiers || []);
+    const unit = product.unit || "dona";
+    const best = bestOfferTier(tiers, product.best_qty);
+    const bestPicked = !!best && quantity >= best.min_qty;
+    const bestLine = best && (
+      <div
+        className={`flex items-center px-5 py-3 text-[15px] ${bestPicked ? "bg-emerald-800" : "bg-emerald-700"} ${onPickQty && !bestPicked ? "cursor-pointer" : ""}`}
+        onClick={onPickQty && !bestPicked ? () => onPickQty(best.min_qty) : undefined}
+      >
+        {bestPicked ? (
+          <span>
+            ✅ Qulay narx tanlandi — <b className="text-amber-200">{quantity} {unit} × {formatMoney(quote?.unitPrice ?? best.price)}</b>
+          </span>
+        ) : (
+          <span>
+            💡 Qulay narx: <b className="text-amber-200">{best.min_qty} {unit}dan</b> boshlanadi —{" "}
+            <b className="text-amber-200">1 {unit} {formatMoney(best.price)}</b>
+          </span>
+        )}
+        {onPickQty && !bestPicked && (
+          <span data-html2canvas-ignore className="ml-auto rounded-lg bg-amber-200 px-3 py-1.5 text-sm font-extrabold text-emerald-900 print:hidden">
+            Tanlash →
+          </span>
+        )}
+      </div>
+    );
     const specRows: [string, string][] = [];
     if (product.size_spec) specRows.push(["O'lcham", product.size_spec]);
     if (product.material) specRows.push(["Material", product.material]);
@@ -140,18 +167,24 @@ const ProductCustomerPrice = forwardRef<HTMLDivElement, Props>(
         </table>
 
         {quantity > 0 && quote && (
-          <div className="mt-4 flex items-center justify-between rounded-xl bg-emerald-600 p-5 text-white">
+          <div className="mt-4 overflow-hidden rounded-xl bg-emerald-600 text-white">
+          <div className="flex items-center justify-between p-5">
             <div>
               <div className="text-xs font-semibold uppercase tracking-wide opacity-90">
-                {quantity} {product.unit || "dona"} uchun
+                {quantity} {unit} uchun
               </div>
-              <div className="text-sm opacity-90">1 {product.unit || "dona"}: {formatMoney(quote.unitPrice)}</div>
+              <div className="text-sm opacity-90">1 {unit}: {formatMoney(quote.unitPrice)}</div>
             </div>
             <div className="text-right">
               <div className="text-xs font-semibold uppercase tracking-wide opacity-90">Jami</div>
               <div className="font-display text-2xl font-extrabold">{formatMoney(quote.totalPrice)}</div>
             </div>
           </div>
+          {bestLine}
+          </div>
+        )}
+        {!(quantity > 0 && quote) && best && (
+          <div className="mt-4 overflow-hidden rounded-xl text-white">{bestLine}</div>
         )}
 
         <div className="mt-6 rounded-lg border-l-4 border-rose-600 bg-rose-50/50 p-4">
