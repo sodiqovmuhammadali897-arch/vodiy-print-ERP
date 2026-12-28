@@ -8,16 +8,18 @@ import AsyncState from "../../components/ui/AsyncState";
 export default function RecentOrdersPanel({
   orders,
   loading,
+  mine = false,
 }: {
   orders: Order[];
   loading: boolean;
+  mine?: boolean; // a seller's own list: no «Menejer» column
 }) {
   return (
     <div className="card p-5">
       <div className="mb-4 flex items-center justify-between">
         <div>
           <h2 className="font-display text-base font-bold text-ink-900">
-            So'nggi buyurtmalar
+            {mine ? "So'nggi buyurtmalarim" : "So'nggi buyurtmalar"}
           </h2>
           <p className="text-xs text-ink-500">Oxirgi 6 ta yangi buyurtma</p>
         </div>
@@ -40,7 +42,7 @@ export default function RecentOrdersPanel({
             <thead>
               <tr className="border-b border-ink-100">
                 <th className="table-th">Buyurtma</th>
-                <th className="table-th">Menejer</th>
+                {!mine && <th className="table-th">Menejer</th>}
                 <th className="table-th">Summa</th>
                 <th className="table-th">Muddat</th>
                 <th className="table-th">Status</th>
@@ -60,7 +62,7 @@ export default function RecentOrdersPanel({
                       {formatDate(o.created_at)}
                     </div>
                   </td>
-                  <td className="table-td">{o.manager_name || "-"}</td>
+                  {!mine && <td className="table-td">{o.manager_name || "-"}</td>}
                   <td className="table-td font-semibold">
                     {formatMoney(o.total_amount)}
                   </td>

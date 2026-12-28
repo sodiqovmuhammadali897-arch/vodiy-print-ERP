@@ -38,11 +38,14 @@ export default function ManagerStatsPanel({ owner, myId, actorEmail = "" }: Prop
   }, []);
 
   const rows = shownRows(all, { owner, isPublic, myId });
-  const onlyMine = !owner && !isPublic;
   const setPublic = (v: boolean) => {
     setIsPublic(v);
     void upsertOne("crm_settings", "main", { team_stats_public: v, team_stats_by: actorEmail, team_stats_at: new Date().toISOString() });
   };
+
+  // A seller's own result is already in the cards above; this list is for
+  // them only while the owner keeps it «Umumiy».
+  if (!owner && !isPublic) return null;
 
   return (
     <div className="card p-5 h-full">
@@ -53,7 +56,7 @@ export default function ManagerStatsPanel({ owner, myId, actorEmail = "" }: Prop
           </div>
           <div>
             <h2 className="font-display text-base font-bold text-ink-900">
-              {onlyMine ? "Mening natijam" : "Managerlar statistikasi"}
+              Managerlar statistikasi
             </h2>
             <p className="text-xs text-ink-500">Oy bo'yicha reja bajarilishi</p>
           </div>
@@ -127,7 +130,6 @@ export default function ManagerStatsPanel({ owner, myId, actorEmail = "" }: Prop
               </div>
             </div>
           ))}
-          {onlyMine && <div className="rounded-xl bg-ink-50 px-3 py-2 text-xs text-ink-500">🔒 Boshqa managerlar natijasi yopiq</div>}
         </div>
       </AsyncState>
     </div>

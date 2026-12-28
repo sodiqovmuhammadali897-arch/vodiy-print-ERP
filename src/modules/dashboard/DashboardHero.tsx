@@ -4,7 +4,7 @@ import { Rocket } from "lucide-react";
 // screen (2026-11-26, the owner approved the compact banner).
 export default function DashboardHero() {
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-brand-800/10 bg-gradient-to-br from-brand-700 via-brand-800 to-ink-900 px-6 py-4 text-white shadow-pop">
+    <section className="relative overflow-hidden rounded-2xl border border-brand-800/10 bg-gradient-to-br from-brand-700 via-brand-800 to-slate-900 px-6 py-4 text-white shadow-pop">
       <div className="pointer-events-none absolute -right-24 -top-24 h-56 w-56 rounded-full bg-brand-400/30 blur-3xl" />
       <div className="relative flex items-center gap-4">
         <div className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 backdrop-blur sm:flex">

@@ -1544,6 +1544,17 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   them to YouTube as «Ro'yxatsiz» (Unlisted). «Ko'rdim» →
   `lesson_progress/{email}.videos.{id}`; admins see «Kim ko'rdi» (sellers =
   staff with report_manager_id).
+- **Bosh sahifa by role — 2026-12-28** (owner: «bosh sahifa ma'lumotlari
+  faqat umumiy manga ko'rinsin, ishlab chiqarishdagilarga 0, managerlarga
+  faqat o'ziniki»; mockup approved «Boshla»). `src/lib/homeKind.ts`: admin
+  who is not a manager account = company totals (as before); «Sotuv
+  menejeri» (or, with no Lavozim, a Managerlar link) = only their own,
+  whatever `orders_scope` says (team list only while «Umumiy» is on);
+  everyone else = `dashboard/WorkHome.tsx`: Ishda / Kechikkan / Bugun-ertaga
+  / Tayyor tiles and the 8 most urgent lines (production view; pechatnik
+  only = own lines; neither = banner + Ish kunlari), no sums or customer
+  names; tiles open `/production?f=…`. UI only — Buyurtmalar still shows
+  sums to anyone with orders view.
 - **Still to build for sales control:** weekly ranking.
   Proposal tracking was dropped by the owner on 2026-11-04: «tijorat
   taklifi shart emas».

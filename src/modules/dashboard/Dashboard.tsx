@@ -5,7 +5,8 @@ import { formatMoney, formatMoneyShort } from "../../lib/format";
 import { computeWorkdayStats, startOfDay } from "../../lib/workdays";
 import { currentMonth, isSale, saleDay } from "../../lib/salesPeriod";
 import { useAuth } from "../../lib/AuthContext";
-import { ownOrdersOnly } from "../../lib/orderScope";
+import { homeKind, type HomeKind } from "../../lib/homeKind";
+import WorkHome from "./WorkHome";
 import type { Expense, Holiday, Manager, MonthlyPlan, Order, OrderPayment } from "../../lib/types";
 import StatCard from "../../components/ui/StatCard";
 import DashboardHero from "./DashboardHero";
@@ -41,7 +42,15 @@ const emptyStats: Stats = {
 
 const planId = (year: number, month: number) => `${year}-${String(month).padStart(2, "0")}`;
 
+// Three Bosh sahifa by who is looking (lib/homeKind.ts). Production staff get
+// their own page, which never reads payments, expenses or plans.
 export default function Dashboard() {
+  const { staff } = useAuth();
+  const kind = homeKind(staff);
+  return kind === "work" ? <WorkHome /> : <SalesHome kind={kind} />;
+}
+
+function SalesHome({ kind }: { kind: Exclude<HomeKind, "work"> }) {
   const { can, isAdmin, staff } = useAuth();
   // Orders/finance data is permission-gated in Firestore rules (see
   // firestore.rules); a staff member can have dashboard.view without
@@ -95,15 +104,14 @@ export default function Dashboard() {
     };
   }, [canOrders, canFinance]);
 
-  // Same rule as Buyurtmalar and Hisobot (lib/orderScope.ts): a staff
-  // member set to "faqat o'ziniki" sees only their own numbers, whatever
-  // their role. Everyone else sees the company and may pick one manager.
-  const ownOnly = ownOrdersOnly(staff);
+  // A seller sees only their own numbers here, even with «Hammasini» set for
+  // Buyurtmalar (2026-12-28); the owner sees the company and may pick one.
+  const ownOnly = kind === "seller";
   const myManager = useMemo(
     () => (ownOnly ? managers.find((m) => m.id === staff?.report_manager_id) || null : null),
-    [managers, staff],
+    [ownOnly, managers, staff],
   );
-  const manager = myManager || managers.find((m) => m.id === picked) || null;
+  const manager = ownOnly ? myManager : managers.find((m) => m.id === picked) || null;
 
   const { stats, recentOrders } = useMemo(() => {
     const today = new Date();
@@ -163,7 +171,13 @@ export default function Dashboard() {
               {ownOnly ? "Mening ko'rsatkichlarim" : manager ? manager.name : "Kompaniya bo'yicha"}
             </h2>
             <p className="text-xs text-ink-500">
-              {manager ? `${manager.name} — shaxsiy reja, sotuv va buyurtmalar` : "Barcha menejerlarning umumiy ko'rsatkichlari"}
+              {manager
+                ? `${manager.name} — shaxsiy reja, sotuv va buyurtmalar`
+                : !ownOnly
+                  ? "Barcha menejerlarning umumiy ko'rsatkichlari"
+                  : loading
+                    ? "Yuklanmoqda…"
+                    : "Akkauntingiz menejerga bog'lanmagan — rahbarga ayting."}
             </p>
           </div>
           {!ownOnly && (
@@ -184,7 +198,7 @@ export default function Dashboard() {
           {canOrders && (
             <>
               <StatCard
-                title="Bu oy rejasi"
+                title={ownOnly ? "Bu oy rejam" : "Bu oy rejasi"}
                 value={formatMoneyShort(stats.plan)}
                 hint={stats.plan > 0 ? <>Reja: {formatMoney(stats.plan)}</> : "Reja belgilanmagan"}
                 tone="brand"
@@ -193,7 +207,7 @@ export default function Dashboard() {
                 progressLabel={`${planProgress.toFixed(1)}% bajarilgan`}
               />
               <StatCard
-                title="Bu oy aylanmasi"
+                title={ownOnly ? "Bu oy sotuvim" : "Bu oy aylanmasi"}
                 value={formatMoneyShort(stats.revenue)}
                 hint={
                   <>
@@ -211,9 +225,9 @@ export default function Dashboard() {
                 progressLabel="Rejaga nisbatan"
               />
               <StatCard
-                title="Bu oy qarzdorlik"
+                title={ownOnly ? "Mijozlarim qarzi" : "Bu oy qarzdorlik"}
                 value={formatMoneyShort(stats.debt)}
-                hint={<>{manager ? "Qarz" : "Umumiy qarz"}: {formatMoney(stats.debt)}</>}
+                hint={<>{ownOnly ? "Bu oy buyurtmalarim bo'yicha" : manager ? "Qarz" : "Umumiy qarz"}: {formatMoney(stats.debt)}</>}
                 tone="rose"
                 icon={<Wallet className="h-5 w-5" />}
               />
@@ -224,25 +238,41 @@ export default function Dashboard() {
 
       {canSales && <SalesToday />}
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <WorkdaysPanel stats={workday} />
-        {canOrders && (!ownOnly || staff?.report_manager_id) && (
-          <div className="xl:col-span-2">
-            <ManagerStatsPanel owner={isAdmin && !ownOnly} myId={staff?.report_manager_id || null} actorEmail={staff?.email || ""} />
+      {ownOnly ? (
+        <>
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+            <WorkdaysPanel stats={workday} />
+            {canOrders && (
+              <div className="min-w-0 xl:col-span-2">
+                <RecentOrdersPanel orders={recentOrders} loading={loading} mine />
+              </div>
+            )}
           </div>
-        )}
-      </div>
-
-      {canOrders ? (
-        <RecentOrdersPanel orders={recentOrders} loading={loading} />
+          {/* Only when the owner has switched «Umumiy» on. */}
+          {canOrders && <ManagerStatsPanel owner={false} myId={staff?.report_manager_id || null} />}
+        </>
       ) : (
-        !canFinance && (
-          <div className="card flex items-center gap-3 p-5 text-sm text-ink-600">
-            <Info className="h-5 w-5 shrink-0 text-ink-400" />
-            Buyurtmalar va moliya ko'rsatkichlarini ko'rish uchun sizda ruxsat
-            yo'q. Kerak bo'lsa administratorga murojaat qiling.
+        <>
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+            <WorkdaysPanel stats={workday} />
+            {canOrders && (
+              <div className="xl:col-span-2">
+                <ManagerStatsPanel owner={isAdmin} myId={null} actorEmail={staff?.email || ""} />
+              </div>
+            )}
           </div>
-        )
+          {canOrders ? (
+            <RecentOrdersPanel orders={recentOrders} loading={loading} />
+          ) : (
+            !canFinance && (
+              <div className="card flex items-center gap-3 p-5 text-sm text-ink-600">
+                <Info className="h-5 w-5 shrink-0 text-ink-400" />
+                Buyurtmalar va moliya ko'rsatkichlarini ko'rish uchun sizda ruxsat
+                yo'q. Kerak bo'lsa administratorga murojaat qiling.
+              </div>
+            )
+          )}
+        </>
       )}
     </div>
   );

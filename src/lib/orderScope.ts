@@ -4,8 +4,8 @@ import { useAuth } from "./AuthContext";
 import type { Staff } from "./permissions";
 import type { Manager, Order } from "./types";
 
-// Whether a staff member sees only their own orders (Buyurtmalar, Bosh
-// sahifa, Hisobot) or the whole company's. Set by an admin in Sozlamalar >
+// Whether a staff member sees only their own orders (Buyurtmalar, Hisobot;
+// Bosh sahifa has its own rule, lib/homeKind.ts) or the whole company's. Set by an admin in Sozlamalar >
 // Xodimlar: "own" needs a link to a Managerlar record (report_manager_id),
 // which says whose orders are theirs. A linked account without an explicit
 // choice stays "own", as Hisobot always behaved. Production and Textil

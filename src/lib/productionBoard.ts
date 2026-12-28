@@ -2,7 +2,9 @@
 // … mijoz shaxsiy ma'lumotlari ishlab chiqarishga ko'rinishi shart emas …
 // buyurtmalar paneli kabi ketma-ketlikda»; «mahsulot yonida Fayl ustuni»).
 // One row = one order line; no customer name, phone, brand or price.
-import type { OrderStatus } from "./types";
+import type { Holiday, Order, OrderProduct, OrderStatus } from "./types";
+import { ORDER_CLOSED_STATUSES, deadlineDone } from "./orderConstants";
+import { deadlineInfo } from "./workingDays";
 
 export type ProdRow = {
   id: string;
@@ -15,6 +17,34 @@ export type ProdRow = {
   deadline: string | null;
   text: string; // order number + product name, for the search
 };
+
+export type ProdLine = ProdRow & { product: OrderProduct; order: Order };
+
+// One row per product line of every order that is still open — the same list
+// for the Ishlab chiqarish page and the production Bosh sahifa.
+export function buildProdRows(products: OrderProduct[], orders: Order[], holidays: Holiday[], brandName: (id: string) => string): ProdLine[] {
+  const ordersMap = new Map(orders.map((o) => [o.id, o]));
+  const out: ProdLine[] = [];
+  for (const product of products) {
+    const order = ordersMap.get(product.order_id);
+    if (!order || ORDER_CLOSED_STATUSES.includes(order.status)) continue;
+    const dl = deadlineDone(order.status) ? null : deadlineInfo(order.deadline, holidays);
+    out.push({
+      id: product.id,
+      product,
+      order,
+      status: product.production_status || "new",
+      category: product.category || "",
+      company: product.production_company || "",
+      printer: product.assigned_printer_email || "",
+      overdue: !!dl?.overdue,
+      daysLeft: dl ? (dl.overdue ? -dl.days : dl.days) : null,
+      deadline: order.deadline || null,
+      text: `${order.order_number || ""} ${product.product_name || ""} ${(order.brand_id && brandName(order.brand_id)) || ""}`,
+    });
+  }
+  return out;
+}
 
 export type ProdTile = "all" | "late" | "soon" | "noprinter" | "qc" | "ready";
 export type ProdTab = "all" | OrderStatus;
