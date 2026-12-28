@@ -37,7 +37,7 @@ export default function CustomerPanel({ c, onClose, onReopen, busy, names = {} }
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Mijoz kartasi">
-      <div className="modal-backdrop absolute inset-0 bg-ink-900/40 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="modal-backdrop absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]" onClick={onClose} />
       <aside className="drawer-in relative flex h-full w-full max-w-[760px] flex-col bg-ink-50 shadow-2xl lg:rounded-l-3xl">
         <header className="border-b border-ink-100 bg-surface px-5 py-4 lg:rounded-tl-3xl">
           <div className="flex items-start gap-3">
@@ -175,7 +175,7 @@ function CallRow({ x }: { x: BaseCall }) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-ink-50 px-2 py-1.5 dark:bg-ink-800/40">
+    <div className="rounded-xl bg-ink-50 px-2 py-1.5">
       <div className="text-[10px] font-bold uppercase tracking-wide text-ink-500">{label}</div>
       <div className="font-display text-base font-extrabold text-ink-900" data-no-count>
         {value}

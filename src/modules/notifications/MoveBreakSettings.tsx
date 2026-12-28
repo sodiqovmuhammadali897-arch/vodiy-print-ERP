@@ -140,7 +140,7 @@ export default function MoveBreakSettingsCard({ me }: { me: string }) {
                     ? "border-emerald-500 bg-emerald-50 text-emerald-800"
                     : lunch
                       ? "cursor-not-allowed border-ink-100 bg-ink-50 text-ink-300"
-                      : "border-ink-200 bg-white text-ink-600 hover:border-emerald-300"
+                      : "border-ink-200 bg-surface text-ink-600 hover:border-emerald-300"
                 }`}
               >
                 <span>

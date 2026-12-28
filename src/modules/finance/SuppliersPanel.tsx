@@ -92,7 +92,7 @@ export default function SuppliersPanel({ expenses, costRows, loading, onChanged 
             <button className="rounded-lg p-1.5 text-ink-500 disabled:opacity-30" disabled={idx <= 0} onClick={() => setMonth(months[idx - 1])} aria-label="Oldingi oy">
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="rounded-lg bg-white px-3 py-1 text-sm font-semibold text-brand-700 shadow-sm">{monthName(month)}</span>
+            <span className="rounded-lg bg-surface px-3 py-1 text-sm font-semibold text-brand-700 dark:bg-ink-200 shadow-sm">{monthName(month)}</span>
             <button className="rounded-lg p-1.5 text-ink-500 disabled:opacity-30" disabled={idx >= months.length - 1} onClick={() => setMonth(months[idx + 1])} aria-label="Keyingi oy">
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -237,7 +237,7 @@ export default function SuppliersPanel({ expenses, costRows, loading, onChanged 
           <span className="inline-flex flex-wrap items-center gap-1.5">
             <AlertTriangle className="h-4 w-4" /> O'xshash nomlar — bitta odam bo'lsa, puli ikkiga bo'linadi:
             {pairs.map(([a, b]) => (
-              <button key={a + b} className="rounded-md border border-amber-300 bg-white px-2 py-0.5 font-semibold hover:bg-amber-100" onClick={() => setMerge([a, b])}>
+              <button key={a + b} className="rounded-md border border-amber-300 bg-surface px-2 py-0.5 font-semibold hover:bg-amber-100" onClick={() => setMerge([a, b])}>
                 «{nameOf(a)}» + «{nameOf(b)}» → Birlashtirish
               </button>
             ))}

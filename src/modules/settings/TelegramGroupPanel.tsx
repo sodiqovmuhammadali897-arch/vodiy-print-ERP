@@ -108,7 +108,7 @@ export default function TelegramGroupPanel() {
           <div className="mb-2 font-semibold text-ink-800">Mavzular</div>
           <div className="flex flex-wrap gap-2">
             {Object.keys(TOPIC_LABELS).map((k) => (
-              <span key={k} className={`rounded-full px-3 py-1 text-xs font-semibold ${config?.topics?.[k] ? "bg-white text-ink-800 ring-1 ring-ink-100" : "bg-rose-50 text-rose-700"}`}>
+              <span key={k} className={`rounded-full px-3 py-1 text-xs font-semibold ${config?.topics?.[k] ? "bg-surface text-ink-800 ring-1 ring-ink-100" : "bg-rose-50 text-rose-700"}`}>
                 {TOPIC_LABELS[k]}
                 {!config?.topics?.[k] && " — ochilmagan"}
               </span>

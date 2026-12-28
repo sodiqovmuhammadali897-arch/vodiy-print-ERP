@@ -87,7 +87,7 @@ export default function VideoPage() {
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
           {current && (
             <section className="min-w-0 rounded-2xl border border-ink-100 bg-surface p-3 shadow-sm sm:p-4">
-              <div className="aspect-video overflow-hidden rounded-xl bg-ink-900">
+              <div className="aspect-video overflow-hidden rounded-xl bg-slate-900">
                 <iframe
                   key={current.id}
                   src={embedUrl(current.youtube_id)}
@@ -230,7 +230,7 @@ function VideoForm({ video, count, onClose, onSaved }: { video: VideoLesson | nu
       }
     >
       <div className="space-y-3">
-        <p className="rounded-xl bg-ink-50 px-3 py-2 text-xs text-ink-600 dark:bg-ink-800/40">
+        <p className="rounded-xl bg-ink-50 px-3 py-2 text-xs text-ink-600">
           YouTube'ga videoni <b>«Ro'yxatsiz» (Unlisted)</b> qilib yuklang — u qidiruvda chiqmaydi, faqat havola bilan ochiladi. Keyin «Ulashish» → «Nusxalash» qilib havolani shu yerga qo'ying.
         </p>
         <div>

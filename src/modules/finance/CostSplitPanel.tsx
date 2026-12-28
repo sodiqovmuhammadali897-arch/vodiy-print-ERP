@@ -74,7 +74,7 @@ export default function CostSplitPanel({ rows, expenses, range }: Props) {
                 setBy(t.key);
                 setOpen(null);
               }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${by === t.key ? "bg-white text-brand-700 shadow-sm" : "text-ink-500"}`}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${by === t.key ? "bg-surface text-brand-700 shadow-sm dark:bg-ink-200" : "text-ink-500"}`}
             >
               {t.label}
             </button>

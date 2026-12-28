@@ -120,7 +120,7 @@ export function TaskFiles({ task, actor, canAdd }: { task: Task; actor: Actor; c
       )}
       {error && <p className="mt-1 text-xs text-rose-700">{error}</p>}
       {view && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/70 p-4" onClick={() => setView(null)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4" onClick={() => setView(null)}>
           <img src={view.data} alt={view.name} className="max-h-full max-w-full rounded-xl" />
         </div>
       )}

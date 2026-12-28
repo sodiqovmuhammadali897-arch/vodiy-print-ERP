@@ -155,11 +155,11 @@ export default function OrdersBell() {
               )}
             </div>
             <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-              <div className="rounded-xl bg-ink-50 px-3 py-2 dark:bg-ink-800/40">
+              <div className="rounded-xl bg-ink-50 px-3 py-2">
                 <div className="text-[11px] text-ink-500">Buyurtma</div>
                 <div className="text-lg font-bold text-ink-900" data-no-count>{sum.count}</div>
               </div>
-              <div className="rounded-xl bg-ink-50 px-3 py-2 dark:bg-ink-800/40">
+              <div className="rounded-xl bg-ink-50 px-3 py-2">
                 <div className="text-[11px] text-ink-500">Jami summa</div>
                 <div className="text-lg font-bold text-ink-900" data-no-count>{shortSum(sum.total)}</div>
               </div>
@@ -167,7 +167,7 @@ export default function OrdersBell() {
             {managers.length > 1 && (
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {["", ...managers].map((m) => (
-                  <button key={m || "all"} type="button" onClick={() => setWho(m)} className={`rounded-full px-2.5 py-1 text-xs font-medium ${who === m ? "bg-ink-900 text-white dark:bg-white dark:text-ink-900" : "bg-ink-100 text-ink-600 dark:bg-ink-800/60"}`}>
+                  <button key={m || "all"} type="button" onClick={() => setWho(m)} className={`rounded-full px-2.5 py-1 text-xs font-medium ${who === m ? "bg-ink-900 text-white dark:bg-ink-900 dark:text-ink-50" : "bg-ink-100 text-ink-600"}`}>
                     {m ? firstName(m) : "Hammasi"}
                   </button>
                 ))}
@@ -186,7 +186,7 @@ export default function OrdersBell() {
                     close();
                     if (r.order_id) navigate(`/orders/${r.order_id}`);
                   }}
-                  className={`bell-item flex w-full items-center gap-3 rounded-2xl px-2.5 py-2.5 text-left hover:bg-ink-50 dark:hover:bg-ink-800/40 ${fresh && i === 0 ? "bg-emerald-50 dark:bg-emerald-900/20" : ""}`}
+                  className={`bell-item flex w-full items-center gap-3 rounded-2xl px-2.5 py-2.5 text-left hover:bg-ink-50 ${fresh && i === 0 ? "bg-emerald-50 dark:bg-emerald-900/20" : ""}`}
                   style={{ animationDelay: `${0.16 + Math.min(i, 10) * 0.06}s` }}
                 >
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[13px] font-bold text-white" style={{ background: colorOf(name) }}>

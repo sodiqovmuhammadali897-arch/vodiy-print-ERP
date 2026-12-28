@@ -47,14 +47,14 @@ export function ImageAttachBar({ s }: { s: ImageAttachState }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <button type="button" onClick={() => input.current?.click()} className="inline-flex items-center gap-1 rounded-lg border border-ink-200 px-2 py-1 text-xs font-semibold text-ink-600 hover:bg-ink-50 dark:hover:bg-ink-800/40" title="Rasm qo'shish (yoki Ctrl+V)">
+      <button type="button" onClick={() => input.current?.click()} className="inline-flex items-center gap-1 rounded-lg border border-ink-200 px-2 py-1 text-xs font-semibold text-ink-600 hover:bg-ink-50" title="Rasm qo'shish (yoki Ctrl+V)">
         <Paperclip className="h-3.5 w-3.5" /> Rasm
       </button>
       {!s.images.length && !s.busy && <span className="text-[11px] text-ink-400">yoki Ctrl+V</span>}
       {s.images.map((u) => (
         <span key={u} className="relative">
           <img src={u} alt="" className="h-10 w-10 rounded-md border border-ink-100 bg-white object-cover" />
-          <button type="button" aria-label="Olib tashlash" onClick={() => s.setImages(s.images.filter((x) => x !== u))} className="absolute -right-1.5 -top-1.5 grid h-4 w-4 place-items-center rounded-full bg-ink-900 text-white">
+          <button type="button" aria-label="Olib tashlash" onClick={() => s.setImages(s.images.filter((x) => x !== u))} className="absolute -right-1.5 -top-1.5 grid h-4 w-4 place-items-center rounded-full bg-slate-800 text-white">
             <X className="h-3 w-3" />
           </button>
         </span>

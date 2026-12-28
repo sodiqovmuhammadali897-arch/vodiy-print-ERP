@@ -435,7 +435,7 @@ export default function MarginPage() {
               ["managers", "Menejerlar bo'yicha"],
             ] as [View, string][]
           ).map(([k, label]) => (
-            <button key={k} onClick={() => setView(k)} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${view === k ? "bg-white text-ink-900 shadow-sm" : "text-ink-500"}`}>
+            <button key={k} onClick={() => setView(k)} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${view === k ? "bg-surface text-ink-900 shadow-sm dark:bg-ink-200" : "text-ink-500"}`}>
               {label}
             </button>
           ))}
@@ -453,7 +453,7 @@ export default function MarginPage() {
                   ...(summary.loss ? ([["loss", `Zarar (${summary.loss})`]] as [Filter, string][]) : []),
                 ] as [Filter, string][]
               ).map(([k, label]) => (
-                <button key={k} onClick={() => setFilter(k)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${filter === k ? "bg-white text-ink-900 shadow-sm" : "text-ink-500"}`}>
+                <button key={k} onClick={() => setFilter(k)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${filter === k ? "bg-surface text-ink-900 shadow-sm dark:bg-ink-200" : "text-ink-500"}`}>
                   {label}
                 </button>
               ))}
@@ -496,7 +496,7 @@ export default function MarginPage() {
               </select>
             </label>
           </div>
-          <div className="overflow-x-auto rounded-lg border border-amber-200 bg-white">
+          <div className="overflow-x-auto rounded-lg border border-amber-200 bg-surface">
             <table className="w-full text-sm">
               <thead className="bg-amber-50/60">
                 <tr>
@@ -782,7 +782,7 @@ function VendorSelect({ row, vendors, busy, canCreate, onPick }: { row: MarginRo
     <select
       aria-label={`${row.name} — kimga`}
       className={`w-44 rounded-lg border px-2 py-1 text-xs font-semibold outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 ${
-        row.vendorId ? "border-ink-200 bg-white text-ink-800" : "border-amber-300 bg-amber-50/60 text-amber-800"
+        row.vendorId ? "border-ink-200 bg-surface text-ink-800" : "border-amber-300 bg-amber-50/60 text-amber-800"
       } ${busy ? "opacity-60" : ""}`}
       value={row.vendorId || ""}
       disabled={busy}
@@ -818,7 +818,7 @@ function CostInput({ value, onSave, busy, label, digits = 0, wide = false }: { v
       aria-label={label}
       inputMode="decimal"
       className={`${wide ? "w-28" : "w-24"} rounded-lg border px-2 py-1 text-right font-semibold tabular-nums outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 ${
-        bad ? "border-rose-400 bg-rose-50" : value === null ? "border-amber-300 bg-amber-50/60" : "border-ink-200 bg-white"
+        bad ? "border-rose-400 bg-rose-50" : value === null ? "border-amber-300 bg-amber-50/60" : "border-ink-200 bg-surface"
       } ${busy ? "opacity-60" : ""}`}
       value={text}
       placeholder="—"

@@ -89,7 +89,7 @@ export default function ProductSheet({ product, onClose, canShowLesson, onCustom
 
   return (
     <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={product.name}>
-      <div className={`absolute inset-0 bg-ink-900/45 transition-opacity duration-200 ${shown ? "opacity-100" : "opacity-0"}`} onClick={onClose} />
+      <div className={`absolute inset-0 bg-slate-900/45 transition-opacity duration-200 ${shown ? "opacity-100" : "opacity-0"}`} onClick={onClose} />
       <div
         className="absolute inset-x-0 bottom-0 flex h-[90vh] flex-col overflow-hidden rounded-t-3xl bg-ink-50 shadow-2xl"
         style={{

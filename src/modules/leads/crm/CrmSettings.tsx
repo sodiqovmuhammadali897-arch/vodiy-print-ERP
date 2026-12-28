@@ -104,7 +104,7 @@ export default function CrmSettings({ crm }: { crm: CrmData }) {
 
   if (!crm.isAdmin) return <div className="card p-8 text-center text-sm text-ink-500">Sozlamalarni faqat rahbar o'zgartiradi.</div>;
   const stageRow = (s: StageSetting, i: number, locked: "first" | "order" | null) => (
-    <div key={s.key} className="flex flex-wrap items-center gap-2 rounded-xl border border-ink-100 bg-ink-50/40 px-3 py-2 dark:bg-ink-800/20">
+    <div key={s.key} className="flex flex-wrap items-center gap-2 rounded-xl border border-ink-100 bg-ink-50/40 px-3 py-2">
       {locked ? (
         <Lock className="h-4 w-4 text-amber-500" />
       ) : (

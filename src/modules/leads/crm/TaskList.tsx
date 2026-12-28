@@ -42,7 +42,7 @@ export default function TaskList({ tasks, leads, actor }: { tasks: LeadTask[]; l
         {TASK_COLUMNS.map((c) => {
           const list = cols.get(c.key)!;
           return (
-            <section key={c.key} className="fon-col flex min-h-[160px] flex-col rounded-2xl bg-ink-100/70 p-2 dark:bg-ink-800/40 xl:min-h-[420px]">
+            <section key={c.key} className="fon-col flex min-h-[160px] flex-col rounded-2xl bg-ink-100/70 p-2 xl:min-h-[420px]">
               <div className="mb-2 flex items-center justify-between border-b-[3px] px-1 pb-1.5" style={{ borderColor: c.color }}>
                 <span className={`text-xs font-bold ${c.key === "late" && list.length ? "text-rose-600" : "text-ink-900"}`}>{c.label}</span>
                 <span className="text-xs text-ink-500">{list.length}</span>

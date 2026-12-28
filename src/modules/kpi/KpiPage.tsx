@@ -518,7 +518,7 @@ function SettingsModal({ open, onClose, settings, month, onSaved }: { open: bool
         {field("sales_rate", "Sotuvdan, % (aniq pul)", "Har bir kiritilgan buyurtma summasidan. Menejerga alohida foiz qo'yilmagan bo'lsa shu ishlaydi.")}
         {field("collect_rate", "Kirimdan, % (intizom bonusi)", "Shu oy kelgan puldan — davomat va zadachalar sharti bajarilsa.")}
         {field("threshold", "Shart chegarasi, %", "Davomat va ERP zadachalari shu foizdan past bo'lsa, kirim bonusi berilmaydi.")}
-        <label className="flex items-start gap-2.5 rounded-xl bg-ink-50 p-3 dark:bg-ink-800/40">
+        <label className="flex items-start gap-2.5 rounded-xl bg-ink-50 p-3">
           <input type="checkbox" className="mt-0.5 h-4 w-4" checked={taskFree} onChange={(e) => setTaskFree(e.target.checked)} />
           <span>
             <span className="block text-sm font-semibold text-ink-900">{monthLabel(month)}: zadachalar sharti istisno</span>

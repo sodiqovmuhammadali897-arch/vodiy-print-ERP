@@ -356,7 +356,7 @@ function StaffFormModal({ open, onClose, staff, managers, onSaved }: FormProps) 
                 key={p.key}
                 type="button"
                 onClick={() => setPosition(p.key)}
-                className={`rounded-full px-3 py-1.5 text-sm font-medium ${position === p.key ? "bg-ink-900 text-white dark:bg-white dark:text-ink-900" : "bg-ink-100 text-ink-700 dark:bg-ink-800/60"}`}
+                className={`rounded-full px-3 py-1.5 text-sm font-medium ${position === p.key ? "bg-ink-900 text-white dark:bg-ink-900 dark:text-ink-50" : "bg-ink-100 text-ink-700"}`}
               >
                 {p.label}
               </button>

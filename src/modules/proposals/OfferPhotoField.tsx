@@ -57,7 +57,7 @@ export default function OfferPhotoField({ photo, onChange }: { photo: OfferPhoto
         {photo?.url ? (
           <img src={photo.url} alt="Gift box" className="h-20 w-20 shrink-0 rounded-lg border border-ink-100 bg-white object-contain" />
         ) : (
-          <div className="grid h-20 w-20 shrink-0 place-items-center rounded-lg bg-ink-50 text-ink-400 dark:bg-ink-800/40">
+          <div className="grid h-20 w-20 shrink-0 place-items-center rounded-lg bg-ink-50 text-ink-400">
             <ImagePlus className="h-7 w-7" />
           </div>
         )}

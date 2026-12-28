@@ -104,7 +104,7 @@ export default function Celebration() {
     <>
       {mine && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Tabrik">
-          <div className="modal-backdrop absolute inset-0 bg-ink-900/50" onClick={() => setMine(null)} />
+          <div className="modal-backdrop absolute inset-0 bg-slate-900/50" onClick={() => setMine(null)} />
           <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
             {confetti.map((c, i) => (
               <span key={i} className="vp-confetti" style={{ left: `${c.left}%`, background: c.color, animationDelay: `${c.delay}s`, animationDuration: `${c.dur}s`, transform: `rotate(${c.rot}deg)` }} />
@@ -123,7 +123,7 @@ export default function Celebration() {
                 <p className="mt-1 text-sm text-ink-600">{mine.hasManager ? `${firstName(mine.manager_name)} yangi buyurtma oldi` : "Yangi buyurtma kiritildi"}</p>
               </>
             )}
-            <div className="my-4 rounded-2xl bg-ink-50 px-4 py-3 text-sm text-ink-700 dark:bg-ink-800/40">
+            <div className="my-4 rounded-2xl bg-ink-50 px-4 py-3 text-sm text-ink-700">
               {[mine.customer, mine.order_numbers.join(", ")].filter(Boolean).join(" · ")}
               <br />
               Buyurtma summasi: <b className="text-ink-900">{formatMoney(mine.total)}</b>

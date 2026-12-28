@@ -335,7 +335,7 @@ export default function LeadsBoard({ mode, crm }: { mode?: "board" | "tasks"; cr
                   return (
                     <div
                       key={c.key}
-                      className={`fon-col flex min-h-[420px] flex-col rounded-2xl bg-ink-100/70 p-2 transition dark:bg-ink-800/40 ${overCol === c.key ? "ring-2 ring-brand-500" : ""}`}
+                      className={`fon-col flex min-h-[420px] flex-col rounded-2xl bg-ink-100/70 p-2 transition ${overCol === c.key ? "ring-2 ring-brand-500" : ""}`}
                       onDragOver={(e) => {
                         e.preventDefault();
                         setOverCol(c.key);

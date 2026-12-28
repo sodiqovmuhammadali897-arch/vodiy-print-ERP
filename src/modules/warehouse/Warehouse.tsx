@@ -134,7 +134,7 @@ export default function Warehouse() {
         </div>
         <button
           onClick={() => setCategory("all")}
-          className={`chip ${category === "all" ? "bg-ink-900 text-white" : "bg-ink-100 text-ink-700 hover:bg-ink-200"}`}
+          className={`chip ${category === "all" ? "bg-ink-900 text-ink-50" : "bg-ink-100 text-ink-700 hover:bg-ink-200"}`}
         >
           Barchasi
         </button>
@@ -142,7 +142,7 @@ export default function Warehouse() {
           <button
             key={c}
             onClick={() => setCategory(c)}
-            className={`chip ${category === c ? "bg-ink-900 text-white" : "bg-ink-100 text-ink-700 hover:bg-ink-200"}`}
+            className={`chip ${category === c ? "bg-ink-900 text-ink-50" : "bg-ink-100 text-ink-700 hover:bg-ink-200"}`}
           >
             {c}
           </button>

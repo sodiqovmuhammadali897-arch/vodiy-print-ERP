@@ -1210,6 +1210,12 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
   search covers the brand. The panel is sticky on computers (`xl:sticky xl:top-4`,
   own scroll) — owner: a row picked low in the list opened the panel at the
   top of the page, out of sight.
+- **Dark mode — 2026-12-28** (owner, Marja screenshot: white tabs with white
+  text, blank inputs): only the ink scale inverts; light tints, coloured
+  text and borders now get dark values in one block of `src/index.css`
+  («Tungi rejim»; `.force-light` excluded), and `tests/darkTheme.test.ts`
+  fails when a new one is used without it. Never `dark:bg-ink-600+` (light
+  in dark mode); window backdrops use `bg-slate-900/…`, not ink.
 - **One font — 2026-12-09** (owner: «tizimdagi hamma shrift Inter qil»,
   «hamma joyi, raqamlari»): Tailwind `display` and `mono` are Inter too (the
   big numbers and headings used Manrope); AI Ofis css/canvas use Inter;

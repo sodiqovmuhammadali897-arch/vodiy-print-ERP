@@ -23,7 +23,7 @@ export default function LeadDrawer({ id, crm, onClose }: { id: string; crm: CrmD
 
   return createPortal(
     <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label="Lid kartasi">
-      <div className="modal-backdrop absolute inset-0 bg-ink-900/40 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="modal-backdrop absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]" onClick={onClose} />
       <aside className="drawer-in relative h-full w-full max-w-[980px] overflow-y-auto bg-ink-50 p-4 shadow-2xl sm:p-5 lg:rounded-l-3xl">
         <LeadCard key={id} id={id} crm={crm} panel onClose={onClose} />
       </aside>

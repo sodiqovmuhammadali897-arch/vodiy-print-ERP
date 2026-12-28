@@ -31,15 +31,15 @@ export default function TaskWhy({ row, threshold }: { row: KpiRow; threshold: nu
       {row.taskFree && <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-300">Bu oy vazifalar sharti istisno — KPI'da 100% hisoblanadi. Pastda haqiqiy holat.</p>}
 
       <div className="mt-3 grid grid-cols-3 gap-2">
-        <div className="rounded-xl bg-ink-50 px-3 py-2 dark:bg-ink-800/40">
+        <div className="rounded-xl bg-ink-50 px-3 py-2">
           <div className="text-xl font-bold text-ink-900" data-no-count>{doc.due}</div>
           <div className="text-[11px] text-ink-500">muddati kelgan</div>
         </div>
-        <div className="rounded-xl bg-ink-50 px-3 py-2 dark:bg-ink-800/40">
+        <div className="rounded-xl bg-ink-50 px-3 py-2">
           <div className="text-xl font-bold text-emerald-600" data-no-count>{doc.on_time}</div>
           <div className="text-[11px] text-ink-500">o'z vaqtida</div>
         </div>
-        <div className="rounded-xl bg-ink-50 px-3 py-2 dark:bg-ink-800/40">
+        <div className="rounded-xl bg-ink-50 px-3 py-2">
           <div className="text-xl font-bold text-rose-600" data-no-count>{doc.late}</div>
           <div className="text-[11px] text-ink-500">kechikkan</div>
         </div>
@@ -73,7 +73,7 @@ export default function TaskWhy({ row, threshold }: { row: KpiRow; threshold: nu
             <div className="mt-3 flex items-end gap-1.5 overflow-x-auto pb-1">
               {days.map((d) => (
                 <div key={d.day} className="flex w-9 shrink-0 flex-col items-center text-[10px] text-ink-500" title={`${dayLabelShort(d.day)}: ${d.due} ta, kechikkan ${d.late}`}>
-                  <div className="flex h-14 w-full flex-col justify-end overflow-hidden rounded-md bg-ink-50 dark:bg-ink-800/40">
+                  <div className="flex h-14 w-full flex-col justify-end overflow-hidden rounded-md bg-ink-50">
                     <div className="bg-rose-400" style={{ height: `${(d.late / maxDue) * 100}%` }} />
                     <div className="bg-emerald-400" style={{ height: `${((d.due - d.late) / maxDue) * 100}%` }} />
                   </div>
