@@ -102,6 +102,48 @@ describe("sms.js", () => {
     expect(act).toMatchObject({ lead_id: "L1", kind: "sms", sms_ok: true });
     expect(String(act.text)).toContain("Nuriddin telefonidan (…3377)");
   });
+  it("«Buyurtma qabul qilindi»: once per save, all its numbers, the ready day and hour", async () => {
+    const on = { crm_settings: { main: { sms: { auto: { accepted: { on: true } } } } }, crm_meta: { sms: { accepted_since: "2027-01-02T04:00:00.000Z" } } };
+    const order = (n: string, title: string) => ({ order_number: n, title, customer_id: "c1", manager_name: "Nuriddin", total_amount: 1000000, paid_amount: 400000, status: "new", deadline: "2027-01-07", deadline_time: "14:00" });
+    const { db, sms, calls } = mk({
+      ...on,
+      customers: { c1: { first_name: "Dilshod", phone: "+998 91 555 44 33" } },
+      orders: { o1: order("VP-1432", "Paket"), o2: order("VP-1433", "Bloknot") },
+      celebrations: { x1: { created_at: "2027-01-02T06:00:00.000Z", order_id: "o1", order_numbers: ["VP-1432", "VP-1433"] } },
+    });
+    const saved = Date.parse("2027-01-02T06:00:00.000Z");
+    await sms.tickOrders(saved + 60e3); // not yet two minutes
+    expect(calls).toHaveLength(0);
+    await sms.tickOrders(saved + 3 * 60e3);
+    await sms.tickOrders(saved + 4 * 60e3);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].to).toBe("+998915554433");
+    expect(calls[0].text).toBe("Assalomu alaykum, Dilshod! Buyurtmangiz VP-1432, VP-1433 ID bilan qabul qilindi. 07.01.2027 kuni soat 14:00 da tayyor bo'ladi. Muammo bo'lsa @vodiyprint_ceo rahbariyatga Telegramdan yozing.");
+    expect(db.data.orders.get("o1")).toMatchObject({ sms_accepted: { ok: true, line: "3377" } });
+  });
+  it("«qabul qilindi»: waits for the morning; no phone → the chosen line or nothing", async () => {
+    const seed = (fallback: string) => ({
+      crm_settings: { main: { sms: { auto: { accepted: { on: true, fallback_line: fallback } } } } },
+      crm_meta: { sms: { accepted_since: "2027-01-01T00:00:00.000Z" } },
+      customers: { c1: { first_name: "Ali", phone: "915554433" } },
+      orders: { o1: { order_number: "VP-1", customer_id: "c1", manager_name: "Muhammadali", status: "new" } },
+      celebrations: { x1: { created_at: "2027-01-02T18:00:00.000Z", order_id: "o1", order_numbers: ["VP-1"] } },
+    });
+    const night = Date.parse("2027-01-02T18:05:00.000Z"); // 23:05 Tashkent
+    const morning = Date.parse("2027-01-03T04:05:00.000Z"); // 09:05, a Sunday
+    const a = mk(seed(""));
+    await a.sms.tickOrders(night);
+    await a.sms.tickOrders(morning);
+    expect(a.calls).toHaveLength(0);
+    expect(a.db.data.orders.get("o1")).toMatchObject({ sms_accepted: { ok: false } });
+    const b = mk(seed("3377"));
+    await b.sms.tickOrders(night);
+    expect(b.calls).toHaveLength(0);
+    await b.sms.tickOrders(morning);
+    expect(b.calls).toHaveLength(1);
+    // No ready day on the order: that sentence is left out whole.
+    expect(b.calls[0].text).toBe("Assalomu alaykum, Ali! Buyurtmangiz VP-1 ID bilan qabul qilindi. Muammo bo'lsa @vodiyprint_ceo rahbariyatga Telegramdan yozing.");
+  });
   it("stops at the daily cap", async () => {
     const { sms } = mk({ crm_settings: { main: { sms: { daily_cap: 1 } } } });
     expect((await sms.send({ line: "3377", to: "901112233", text: "a", now: at })).ok).toBe(true);

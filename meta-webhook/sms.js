@@ -10,6 +10,9 @@
 //   • which phone — the sender's own work line (staff.phone's last 4);
 //     else the lead's mas'ul's / the order manager's line.
 //   • manual — POST /webhooks/sms/send from the lead card (SmsModal.tsx).
+//   • «buyurtma qabul qilindi» (2027-01-01) — every new real order, 2 minutes
+//     after it is saved, from its manager's phone (else the chosen line),
+//     09:00–21:00 any day.
 //   • automatic (each off until switched on in Sotuv bo'limi → Sozlamalar,
 //     crm_settings/main.sms; 09:00–19:00, not Sunday or a holiday):
 //       noanswer — an outgoing call to an open lead not answered → once a
@@ -254,6 +257,92 @@ function create(db, { domain, keysRaw, contacts, firstTask, apiFetch = fetch } =
     }
   };
 
+  // ── «Buyurtma qabul qilindi» ───────────────────────────────
+  // Every new real order (or draft made real) saves one `celebrations` row
+  // with all its VP numbers — so one save is one SMS.
+  const markOrder = (id, v) => db.collection("orders").doc(id).set({ sms_accepted: v }, { merge: true }).catch(() => undefined);
+  const ddmmyyyy = (d) => (/^\d{4}-\d\d-\d\d/.test(String(d || "")) ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : "");
+
+  const tickAccepted = async (cfg, now) => {
+    const metaRef = db.collection("crm_meta").doc("sms");
+    const meta = (await metaRef.get()).data() || {};
+    const a = cfg.auto.accepted;
+    if (!a.on) {
+      if (meta.accepted_since) await metaRef.set({ accepted_since: null }, { merge: true });
+      return;
+    }
+    if (!meta.accepted_since) {
+      // Turned on now: only orders saved from this moment.
+      await metaRef.set({ accepted_since: new Date(now).toISOString() }, { merge: true });
+      return;
+    }
+    if (hmOf(now) < "09:00" || hmOf(now) >= "21:00") return;
+    const since = Date.parse(meta.accepted_since);
+    const oldest = Math.max(since, now - 2 * 864e5);
+    // `created_at` is the saving computer's clock (it can be hours off), so
+    // the server's own create time decides what is new.
+    const rows = (await db.collection("celebrations").where("created_at", ">=", new Date(oldest - 12 * 3600e3).toISOString()).get()).docs;
+    for (const d of rows) {
+      const c = d.data();
+      const madeAt = d.createTime ? d.createTime.toMillis() : Date.parse(c.created_at);
+      if (madeAt < oldest || now - madeAt < 2 * 60e3) continue;
+      const ref = stateRef(`cel_${d.id}`);
+      if (((await ref.get()).data() || {}).done) continue;
+      const done = (why) => ref.set({ done: why }, { merge: true });
+      const orders = [];
+      for (const n of c.order_numbers || []) {
+        const s = await db.collection("orders").where("order_number", "==", n).get();
+        s.docs.forEach((x) => orders.push({ id: x.id, ...x.data() }));
+      }
+      const live = orders.filter((o) => !o.is_draft && !o.is_historical && o.status !== "cancelled");
+      if (!live.length) { await done("no-order"); continue; }
+      const o = live.find((x) => x.id === c.order_id) || live[0];
+      const cust = await customerOf(o.customer_id);
+      const at = new Date(now).toISOString();
+      const skip = async (error) => {
+        await done("skip");
+        await markOrder(o.id, { at, ok: false, error });
+      };
+      if (!cust || !T.smsPhone(cust.phone)) { await skip("mijozning telefon raqami yo'q"); continue; }
+      if (await isOwnNumber(cust.phone)) { await skip("bu o'zimizning raqam"); continue; }
+      const line = (await orderLine(o)) || (keys.has(a.fallback_line) ? a.fallback_line : "");
+      if (!line) { await skip("managerning telefoni ulanmagan"); continue; }
+      await done(at);
+      // The last of the parts to be ready: by then everything is.
+      const stamp = (x) => `${x.deadline || ""} ${x.deadline_time || ""}`;
+      const last = live.filter((x) => x.deadline).sort((p, q) => stamp(q).localeCompare(stamp(p)))[0];
+      const total = live.reduce((t, x) => t + Number(x.total_amount || 0), 0);
+      const paid = live.reduce((t, x) => t + Number(x.paid_amount || 0), 0);
+      const text = T.fillSms(a.text, {
+        name: T.firstName(cust.first_name || cust.company),
+        order: live.map(orderNo).filter(Boolean).join(", "),
+        date: last ? ddmmyyyy(last.deadline) : "",
+        time: last ? String(last.deadline_time || "") : "",
+        sum: T.groupSum(total),
+        paid: T.groupSum(paid),
+        rest: T.groupSum(Math.max(0, total - paid)),
+        product: [...new Set(live.map((x) => String(x.title || "").trim()).filter(Boolean))].join(", ").slice(0, 60),
+        manager: T.plain(o.manager_name || "").trim().split(/\s+/)[0],
+      });
+      const r = await send({ line, to: cust.phone, text, kind: "accepted", lead: await leadOfOrder(o.id), orderId: o.id, now });
+      // The phone is at its daily cap: try again tomorrow.
+      if (!r.ok && /kunlik chek/.test(r.error || "")) await done("");
+      await markOrder(o.id, { at, ok: r.ok, line, error: r.error || null });
+    }
+  };
+  let ordersBusy = false;
+  const tickOrders = async (now = Date.now()) => {
+    if (ordersBusy || !keys.size) return;
+    ordersBusy = true;
+    try {
+      await tickAccepted(await settings(), now);
+    } catch (err) {
+      console.error("SMS order tick failed", err.message);
+    } finally {
+      ordersBusy = false;
+    }
+  };
+
   // ── what the phone did (Mois Zvonki «sms.message» webhook) ─────────
   // The phone app reports every SMS it sent or got (when «запись SMS» is on
   // in the app on that phone). Sent by us → the timeline says «telefon
@@ -285,6 +374,7 @@ function create(db, { domain, keysRaw, contacts, firstTask, apiFetch = fetch } =
       const hit = rows.find((r) => same(r.text, text)) || rows[0];
       if (hit) {
         await hit.ref.set({ phone_at: at }, { merge: true });
+        if (hit.kind === "accepted" && hit.order_id) await markOrder(hit.order_id, { phone: "sent" });
         if (hit.activity_id) await db.collection("lead_activities").doc(hit.activity_id).set({ sms_phone: "sent", sms_phone_at: at }, { merge: true }).catch(() => undefined);
         return "confirmed";
       }
@@ -315,6 +405,7 @@ function create(db, { domain, keysRaw, contacts, firstTask, apiFetch = fetch } =
     const rows = (await db.collection("sms_log").where("at", ">=", from).get()).docs.map((d) => ({ ref: d.ref, ...d.data() }));
     for (const r of rows.filter((x) => x.ok && !x.phone_at && !x.late_flagged && x.at <= to)) {
       await r.ref.set({ late_flagged: true }, { merge: true });
+      if (r.kind === "accepted" && r.order_id) await markOrder(r.order_id, { phone: "late" });
       if (r.activity_id) await db.collection("lead_activities").doc(r.activity_id).set({ sms_phone: "late" }, { merge: true }).catch(() => undefined);
     }
   };
@@ -358,6 +449,7 @@ function create(db, { domain, keysRaw, contacts, firstTask, apiFetch = fetch } =
     console.log(`SMS: Mois Zvonki keys for ${keys.size} phone(s)`);
     subscribe(hookUrl).catch(() => undefined);
     setInterval(() => tick().catch(() => undefined), 5 * 60e3);
+    setInterval(() => tickOrders().catch(() => undefined), 60e3);
   };
 
   // ── web endpoints ──────────────────────────────────────────
@@ -393,6 +485,16 @@ function create(db, { domain, keysRaw, contacts, firstTask, apiFetch = fetch } =
       const line = lineOfStaff(fallback) || lineOfStaff(me);
       const to = lead ? lead.phone : String(b.phone || "");
       const r = await send({ line, to, text, kind: "manual", lead, orderId, by: { email: who.email, name: who.name } });
+      res.status(r.ok ? 200 : 400).json(r);
+    });
+
+    // The settings page's «sinov SMS»: the typed text with sample values.
+    app.post("/webhooks/sms/test", async (req, res) => {
+      const who = await staffFromRequest(db, req);
+      if (!who || who.role !== "admin") return res.status(403).json({ error: "Faqat admin" });
+      const b = req.body || {};
+      const line = keys.has(String(b.line || "")) ? String(b.line) : [...keys.keys()][0] || "";
+      const r = await send({ line, to: String(b.phone || ""), text: String(b.text || "").slice(0, 640), kind: "test", by: { email: who.email, name: who.name } });
       res.status(r.ok ? 200 : 400).json(r);
     });
 
@@ -436,7 +538,7 @@ function create(db, { domain, keysRaw, contacts, firstTask, apiFetch = fetch } =
     });
   };
 
-  return { register, start, tick, send, learn, autoNoAnswer, lineOfStaff, parseKeys, onPhoneSms, flagLate };
+  return { register, start, tick, tickOrders, send, learn, autoNoAnswer, lineOfStaff, parseKeys, onPhoneSms, flagLate };
 }
 
 // Sellers' phones show in the list even without a key (to say «no key»).

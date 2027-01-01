@@ -226,7 +226,7 @@ export default function OrdersSidePanel({
               <InfoTile label="Buyurtma sanasi" value={formatDateTime(order.order_date || order.created_at)} />
               <InfoTile
                 label="Topshirish sanasi"
-                value={formatDate(order.deadline)}
+                value={order.deadline_time ? `${formatDate(order.deadline)} ${order.deadline_time}` : formatDate(order.deadline)}
                 hint={
                   dl
                     ? dl.overdue

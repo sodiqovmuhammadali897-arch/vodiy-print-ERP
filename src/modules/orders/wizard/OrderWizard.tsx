@@ -1,6 +1,7 @@
 import { shouldCelebrate } from "../../../lib/celebrate";
 import { announceOrder } from "../../../lib/celebrateService";
 import { regionProblem } from "../../../lib/orderRegion";
+import { deadlineProblem } from "../../../lib/orderDeadline";
 import { customerNameProblem } from "../../../lib/leadReady";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -50,6 +51,7 @@ const emptyPayload = (): OrderPayload => ({
   status: "new",
   order_date: todayISO(),
   deadline: null,
+  deadline_time: null,
   customer_source: "",
   production_company: "Vodiy Print",
   textile_company_id: null,
@@ -186,6 +188,7 @@ export default function OrderWizard() {
             status: order.status,
             order_date: order.order_date || order.created_at?.slice(0, 10) || todayISO(),
             deadline: order.deadline,
+            deadline_time: order.deadline_time || null,
             customer_source: order.customer_source || "",
             production_company: order.production_company || "Vodiy Print",
             textile_company_id: order.textile_company_id || null,
@@ -388,6 +391,12 @@ export default function OrderWizard() {
     const noRegion = regionProblem(linkedCustomer, { asDraft, isNew, wasDraft });
     if (noRegion) {
       setError(noRegion);
+      setStep(0);
+      return;
+    }
+    const noDeadline = deadlineProblem(payload, { asDraft, isNew, wasDraft });
+    if (noDeadline) {
+      setError(noDeadline);
       setStep(0);
       return;
     }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { READY_TIMES } from "../../../lib/orderDeadline";
 import { Search, UserPlus } from "lucide-react";
 import type { Brand, Customer } from "../../../lib/types";
 import type { OrderPayload } from "../../../lib/orderService";
@@ -272,8 +273,14 @@ export default function CustomerStep({
             <input type="date" className="input" value={payload.order_date || ""} onChange={(e) => onPayloadChange({ order_date: e.target.value || null })} />
           </div>
           <div>
-            <label className="label">Deadline</label>
-            <input type="date" className="input" value={payload.deadline || ""} onChange={(e) => onPayloadChange({ deadline: e.target.value || null })} />
+            <label className="label">Tayyor bo'ladi — kun va soat *</label>
+            <div className="flex gap-2">
+              <input type="date" className="input min-w-0 flex-1" value={payload.deadline || ""} onChange={(e) => onPayloadChange({ deadline: e.target.value || null })} />
+              <select aria-label="Soat" className="input w-28" value={payload.deadline_time || ""} onChange={(e) => onPayloadChange({ deadline_time: e.target.value || null })}>
+                <option value="">soat</option>
+                {READY_TIMES.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
           </div>
           <div className="md:col-span-2">
             <label className="label">Tavsif</label>

@@ -380,7 +380,14 @@ export default function OrderDetail() {
             value={formatMoney(debt)}
             tone={debt > 0 ? "rose" : "emerald"}
           />
-          <MetricBox label="Muddat" value={formatDate(order.deadline)} />
+          <MetricBox label="Muddat" value={order.deadline_time ? `${formatDate(order.deadline)} ${order.deadline_time}` : formatDate(order.deadline)} />
+          {order.sms_accepted && (
+            <MetricBox
+              label="Qabul SMS"
+              value={!order.sms_accepted.ok ? `Ketmadi: ${order.sms_accepted.error || ""}` : order.sms_accepted.phone === "late" ? "Telefondan ketmadi" : `${formatDateTime(order.sms_accepted.at)} ✓`}
+              tone={!order.sms_accepted.ok || order.sms_accepted.phone === "late" ? "rose" : "emerald"}
+            />
+          )}
           <MetricBox
             label="Kunlar"
             value={dl?.label || "-"}

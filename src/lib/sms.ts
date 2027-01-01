@@ -5,11 +5,11 @@ import { auth } from "./firebase";
 // meta-webhook/smsText.js — keep the two in step.
 
 export type SmsTemplate = { key: string; label: string; text: string };
-export type SmsAuto = { on: boolean; text: string };
-export type SmsAutoKind = "noanswer" | "ready" | "debt";
+export type SmsAuto = { on: boolean; text: string; fallback_line?: string };
+export type SmsAutoKind = "accepted" | "noanswer" | "ready" | "debt";
 export type SmsSettings = { daily_cap: number; templates: SmsTemplate[]; auto: Record<SmsAutoKind, SmsAuto> };
 
-export const SMS_AUTO_KINDS: SmsAutoKind[] = ["noanswer", "ready", "debt"];
+export const SMS_AUTO_KINDS: SmsAutoKind[] = ["accepted", "noanswer", "ready", "debt"];
 
 export const DEFAULT_SMS: SmsSettings = {
   daily_cap: 50,
@@ -20,6 +20,7 @@ export const DEFAULT_SMS: SmsSettings = {
     { key: "address", label: "Manzil", text: "Vodiy Print manzili: Farg'ona shahri. Kelishdan oldin shu raqamga qo'ng'iroq qiling." },
   ],
   auto: {
+    accepted: { on: false, text: "Assalomu alaykum, {Ism}! Buyurtmangiz {Buyurtma} ID bilan qabul qilindi. {Muddat} kuni soat {Soat} da tayyor bo'ladi. Muammo bo'lsa @vodiyprint_ceo rahbariyatga Telegramdan yozing.", fallback_line: "" },
     noanswer: { on: false, text: "Assalomu alaykum! Vodiy Print'dan qo'ng'iroq qildik. Qulay vaqtda shu raqamga qayta qo'ng'iroq qiling." },
     ready: { on: false, text: "Assalomu alaykum, {Ism}! {Buyurtma} raqamli buyurtmangiz tayyor. Olib ketishingiz mumkin. Vodiy Print" },
     debt: { on: false, text: "Assalomu alaykum, {Ism}! {Buyurtma} raqamli buyurtma bo'yicha {Qoldiq} so'm to'lov qoldi. Savol bo'lsa shu raqamga yozing. Vodiy Print" },
@@ -39,6 +40,7 @@ export function smsSettings(raw: unknown): SmsSettings {
   for (const k of SMS_AUTO_KINDS) {
     const a: Partial<SmsAuto> = r.auto?.[k] || {};
     auto[k] = { on: a.on === true, text: String(a.text || "").trim() ? String(a.text).slice(0, 480) : DEFAULT_SMS.auto[k].text };
+    if (k === "accepted") auto[k].fallback_line = /^\d{4}$/.test(String(a.fallback_line || "")) ? String(a.fallback_line) : "";
   }
   return { daily_cap: cap > 0 ? Math.min(Math.round(cap), 500) : DEFAULT_SMS.daily_cap, templates, auto };
 }
@@ -47,13 +49,25 @@ export function smsSettings(raw: unknown): SmsSettings {
 export const plainSms = (s: string) =>
   String(s || "").replace(/[‘’ʻʼ`´]/g, "'").replace(/[“”«»]/g, '"').replace(/[–—]/g, "-");
 
-export function fillSms(tpl: string, vars: { name?: string; order?: string; rest?: string } = {}): string {
-  let s = String(tpl || "");
+// The words a text may hold → the value's key (as meta-webhook/smsText.js).
+export const SMS_WORDS = { Buyurtma: "order", Qoldiq: "rest", Muddat: "date", Soat: "time", Summa: "sum", Avans: "paid", Mahsulot: "product", Menejer: "manager" } as const;
+export type SmsVars = { name?: string } & Partial<Record<(typeof SMS_WORDS)[keyof typeof SMS_WORDS], string>>;
+
+export function fillSms(tpl: string, vars: SmsVars = {}): string {
+  const words = Object.entries(SMS_WORDS);
+  let s = String(tpl || "")
+    .split(/(?<=[.!?])[ \t]+/)
+    .filter((part) => words.every(([w, k]) => !part.includes(`{${w}}`) || String(vars[k] ?? "") !== ""))
+    .join(" ");
   const name = String(vars.name || "").trim();
   if (!name) s = s.replace(/,\s*\{Ism\}/g, "").replace(/\{Ism\},?\s*/g, "");
-  s = s.replace(/\{Ism\}/g, name).replace(/\{Buyurtma\}/g, String(vars.order || "")).replace(/\{Qoldiq\}/g, String(vars.rest || ""));
+  s = s.replace(/\{Ism\}/g, () => name);
+  for (const [w, k] of words) s = s.split(`{${w}}`).join(String(vars[k] ?? ""));
   return plainSms(s).replace(/[ \t]+/g, " ").trim();
 }
+
+// What the settings page previews with, and the test SMS sends.
+export const SMS_SAMPLE: SmsVars = { name: "Dilshod", order: "VP-1432", rest: "1 450 000", date: "07.01.2027", time: "14:00", sum: "2 450 000", paid: "1 000 000", product: "Paket", manager: "Muhammaddiyor" };
 
 const GSM = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";
 const GSM_EXT = "^{}\\[~]|€";
@@ -101,6 +115,8 @@ const call = async <T,>(path: string, body?: unknown): Promise<T> => {
 };
 
 export const smsStatus = (leadId?: string) => call<SmsStatus>(`/webhooks/sms/status${leadId ? `?lead_id=${encodeURIComponent(leadId)}` : ""}`);
+export const sendTestSms = (p: { phone: string; text: string; line: string }) =>
+  call<{ ok: boolean; line: string; sender: string }>("/webhooks/sms/test", p);
 export const sendSms = (p: { lead_id?: string; order_id?: string; phone?: string; text: string }) =>
   call<{ ok: boolean; line: string; sender: string }>("/webhooks/sms/send", p);
 
