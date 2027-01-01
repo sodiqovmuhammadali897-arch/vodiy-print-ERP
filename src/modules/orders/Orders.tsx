@@ -608,7 +608,10 @@ export default function Orders() {
                           <StatusBadge status={o.status} />
                         </td>
                         <td className="table-td whitespace-nowrap">
-                          <div>{formatDate(o.deadline)}</div>
+                          <div>
+                            {formatDate(o.deadline)}
+                            {o.deadline_time && <span className="ml-1 text-ink-500">{o.deadline_time}</span>}
+                          </div>
                           {rt && (
                             <div className={`text-[11px] ${rt.overdue ? "font-semibold text-rose-600" : "text-ink-500"}`}>
                               {rt.overdue ? `${rt.days} kun kechikdi` : `${rt.days} kun qoldi`}

@@ -36,6 +36,8 @@ export type OrderPayload = {
   status: string;
   order_date: string | null;
   deadline: string | null;
+  // «14:00» — the hour it will be ready (lib/orderDeadline.ts).
+  deadline_time?: string | null;
   customer_source: string;
   production_company: string;
   textile_company_id: string | null;

@@ -303,7 +303,7 @@ export default function Production() {
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5">{printerSelect(r)}</td>
                       <td className="whitespace-nowrap px-3 py-2.5">
-                        <div className="text-ink-800">{r.deadline ? formatDate(r.deadline) : "—"}</div>
+                        <div className="text-ink-800">{r.deadline ? `${formatDate(r.deadline)}${r.order.deadline_time ? ` ${r.order.deadline_time}` : ""}` : "—"}</div>
                         {due.text && <div className={`text-xs ${TONE[due.tone]}`}>{due.text}</div>}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5">
@@ -341,7 +341,7 @@ export default function Production() {
                 <StatusBadge status={open.status} />
                 {dueText(open).text && (
                   <span className={`chip ${open.overdue ? "bg-rose-100 text-rose-700" : "bg-ink-100 text-ink-700"}`}>
-                    {open.deadline ? `${formatDate(open.deadline)} · ` : ""}
+                    {open.deadline ? `${formatDate(open.deadline)}${open.order.deadline_time ? ` ${open.order.deadline_time}` : ""} · ` : ""}
                     {dueText(open).text}
                   </span>
                 )}

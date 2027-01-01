@@ -103,6 +103,10 @@ export type Order = {
   is_draft: boolean;
   order_date: string | null;
   deadline: string | null;
+  deadline_time?: string | null;
+  // The «qabul qilindi» SMS (meta-webhook/sms.js): when, from which phone,
+  // and what the phone reported.
+  sms_accepted?: { at: string; ok: boolean; line?: string; error?: string | null; phone?: "sent" | "late" } | null;
   completed_at: string | null;
   created_at: string;
   // Client confirmation of the Textil size/color breakdown across this

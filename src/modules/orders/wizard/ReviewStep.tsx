@@ -67,7 +67,7 @@ export default function ReviewStep({
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
           <Field label="Sana" value={payload.order_date || "-"} />
-          <Field label="Deadline" value={payload.deadline || "-"} />
+          <Field label="Tayyor bo'ladi" value={payload.deadline ? `${payload.deadline} ${payload.deadline_time || ""}` : "-"} />
           <Field label="Menejer" value={payload.manager_name || "-"} />
           <Field label="Manba" value={payload.customer_source || "-"} />
         </div>

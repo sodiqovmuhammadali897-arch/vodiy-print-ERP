@@ -1500,6 +1500,18 @@ The user is the owner. They write in Uzbek (often in capitals, voice-typed).
     phone report → `sms_phone: "late"` («⚠ Telefondan ketmadi») — only
     while reports arrive (`crm_meta/sms.hook_seen_at` within 7 days). The
     phone app must have SMS recording («запись SMS») switched on.
+- **«Buyurtma qabul qilindi» SMS — 2027-01-01** (owner: «manager zakaz
+  kirgizsa managerni o'z nomeridan sms borsin … sozlamalardan tahrirlay»;
+  mockup, then his text): auto kind `accepted` in `crm_settings/main.sms`
+  (off until switched on; text editable with word buttons). Trigger: the
+  `celebrations` row (one per save, all VP numbers; server createTime, not
+  the client clock), 2+ min later, 09:00–21:00 any day, from the order
+  manager's line, else `fallback_line` («Yubormaslik» by default — Muhammadali
+  and Jamila have no line); the order gets `sms_accepted` {at, ok, line,
+  error, phone}. Test SMS: `POST /webhooks/sms/test` (admin). With it a new
+  real order (or draft made real) needs the ready DAY and HOUR
+  (`deadline_time`, `lib/orderDeadline.ts`, 08:00–21:00 by half hours); a
+  missing value drops that sentence from the SMS.
 - **Leads locked in the database — 2026-12-14** (owner: «ha boshla» to the
   plan). Stage 1 (app + server): LID numbers from `counters/leads {n}`
   (`numbering.nextLeadNumber` transaction = max(counter, scan if allowed)+1;
