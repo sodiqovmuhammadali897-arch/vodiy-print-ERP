@@ -1,6 +1,6 @@
 ---
 name: vp-reels
-description: Make a Vodiy Print Reels/target video (1080x1920) with voice, captions, music and sound effects — either the clean product ad style or the «editor screen» montage style the owner liked (before/after sketch, one big word per beat, timeline, cursors). Use whenever the owner asks for a «video», «rolik», «reels», «montaj» or a target ad.
+description: Make a Vodiy Print Reels/target video (1080x1920) with voice, captions, music and sound effects — either the clean product ad style or the full-screen montage style (one big word per beat, glitch and swipe cuts). Use whenever the owner asks for a «video», «rolik», «reels», «montaj» or a target ad.
 ---
 
 # Vodiy Print Reels
@@ -36,23 +36,18 @@ wipe or drop + ding, slow push-in, captions above the product (white italic
 900, key words in a white skewed box), ~20 s, end card with CTA and arrow.
 First frame must already show text (thumbnail).
 
-## Style B — «editor screen» montage (`template.html`)
-Studied from a reference reel the owner sent on 2027-01-02. What makes it work:
-- the video sits **inside a live editing screen**: starry night + hills behind,
-  a viewer's comment as the hook with our reply, a prompt/files row, a checklist
-  that ticks as the story goes, two named cursors drifting, a timeline whose
-  playhead follows the clip;
-- a tilted **«OLDIN» card** (pencil sketch of the same frame) beside the
-  colour **«KEYIN»** video;
-- **one huge condensed word per beat** (~1 s), with small lead-in words above,
-  colours yellow / white / orange;
-- each scene starts as a sketch, then a **torn-paper wipe** into colour; scene
-  changes alternate **glitch slices** and **motion swipe**; constant push-in;
-- last: a «Izohga yozing: WORD» card that types itself, then a fade to the
-  account handle. About 24 s.
+## Style B — full-screen montage (`template.html`)
+From a reference reel the owner sent on 2027-01-02. The owner then cut its
+frame: **no editing screen, no «before / after», show only the finished video**
+(no comment card, chips, checklist, timeline, cursors, «OLDIN» card or sketch
+reveal). Keep:
+- the picture full screen (1080x1920), constant push-in;
+- **one huge condensed word per beat** (~1 s), small lead-in words above,
+  colours yellow / white / orange, high enough to clear the product;
+- scene changes alternate **glitch slices** and **motion swipe**;
+- the product moving into place (spin and snap), then the CTA card and the logo.
 
 Copy `template.html` → `video.html`, `inter.woff2` from `../vp-deck/fonts/inter-latin-wght-normal.woff2`,
-fill `CONFIG` (comment, checklist, scenes, words from the voice timings, CTA).
-Take the style only: our own photos, words, names and handle — never the
-reference author's characters or brand. For a paid ad, replace «Izohga yozing»
-with the lead-form CTA.
+fill `CONFIG` (scenes, words from the voice timings, CTA). The template's hidden
+editor elements stay unused. Take a reference's style only: our own photos,
+words, names and handle — never its author's characters or brand.

@@ -29,12 +29,16 @@
 #cta{position:absolute;left:350px;top:1370px;width:592px;height:170px;border-radius:40px;background:#fff7ea;color:#141826;padding:28px 40px;z-index:4;display:none}
 #cta small{display:block;font-size:27px;color:#d1603c;font-weight:700}#cta b{font-size:58px;font-weight:900}
 #cta i{position:absolute;right:30px;top:38px;width:94px;height:94px;border-radius:50%;background:#f5a623;display:grid;place-items:center;font:900 52px I;font-style:normal}
+#cm,#re,#chips,#list,#before,.tag,.cur,#tl,#bg{display:none!important}
+#main{left:0;top:0;width:1080px;height:1920px;border-radius:0;box-shadow:none}
+#main canvas{width:1080px;height:1920px}
+#cta{left:90px;top:1450px;width:900px}
 </style></head><body>
 <canvas id="bg" width="1080" height="1920"></canvas>
 <div class="card" id="cm"><i></i><small><b></b>2 soat</small><div></div></div>
 <div class="card" id="re"></div>
 <div class="card" id="chips"></div>
-<div id="main"><canvas id="cv" width="650" height="1136"></canvas></div>
+<div id="main"><canvas id="cv" width="1080" height="1920"></canvas></div>
 <div class="tag" style="left:345px;top:448px">KEYIN</div>
 <div class="card" id="list"></div>
 <div id="before"><canvas id="sk" width="270" height="438"></canvas></div>
@@ -67,10 +71,10 @@ const cover = (g, im, w, h, z = 1, ox = .5, oy = .5) => {
 };
 // pencil sketch of a photo: grey, then colour-dodge with its blurred negative
 function sketchOf(im) {
-  const w = 650, h = 1136, c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d");
+  const w = 1300, h = 2272, c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d");
   g.filter = "grayscale(1)"; cover(g, im, w, h);
   const n = document.createElement("canvas"); n.width = w; n.height = h; const q = n.getContext("2d");
-  q.filter = "grayscale(1) invert(1) blur(5px)"; cover(q, im, w, h);
+  q.filter = "grayscale(1) invert(1) blur(10px)"; cover(q, im, w, h);
   g.filter = "none"; g.globalCompositeOperation = "color-dodge"; g.drawImage(n, 0, 0);
   g.globalCompositeOperation = "multiply"; g.drawImage(c, 0, 0); return c;
 }
@@ -97,17 +101,17 @@ function drawWord(g, t, w, h) {
   const i = CONFIG.words.findLastIndex((x) => t >= x[0]); if (i < 0) return;
   const [at, lead, word, color] = CONFIG.words[i], p = (t - at) / .22;
   g.save(); g.textAlign = "center"; g.shadowColor = "rgba(0,0,0,.45)"; g.shadowBlur = 16;
-  g.font = "600 30px I"; g.fillStyle = "#fff"; g.fillText(lead, w / 2, h * .075);
+  g.font = "600 32px I"; g.fillStyle = "#fff"; g.fillText(lead, w / 2, h * .125);
   g.font = "900 150px I"; const sx = Math.min(.74, (w - 40) / g.measureText(word).width);
-  g.translate(w / 2, h * .2); g.scale(sx * (.7 + .3 * back(p)), 1.25 * (.7 + .3 * back(p)));
+  g.translate(w / 2, h * .25); g.scale(sx * (.7 + .3 * back(p)), 1.25 * (.7 + .3 * back(p)));
   g.globalAlpha = clamp(p * 2); g.fillStyle = color; g.fillText(word, 0, 0); g.restore();
 }
 // transitions at a scene change: torn-paper wipe, glitch slices, motion swipe (taken in turn)
 function drawScene(g, t, w, h) {
   const k = CONFIG.scenes.findLastIndex((s) => t >= s.at), s = CONFIG.scenes[k], next = CONFIG.scenes[k + 1];
   const z = 1.04 + .1 * ease((t - s.at) / ((next ? next.at : CONFIG.dur) - s.at));
-  const reveal = (t - s.at - .6) / .7; // sketch first, then colour
-  if (reveal < 1) g.drawImage(SKETCH[s.img], 0, 0);
+  const reveal = 1; // faqat tayyor kadr: oldin/keyin yo‘q
+  if (reveal < 1) g.drawImage(SKETCH[s.img], 0, 0, w, h);
   if (reveal > 0) {
     g.save();
     if (reveal < 1) { const x = w * ease(reveal); g.beginPath(); g.moveTo(0, 0); for (let y = 0; y <= h; y += 24) g.lineTo(x + ((y * 37) % 29) - 14, y); g.lineTo(0, h); g.clip(); }
@@ -116,9 +120,11 @@ function drawScene(g, t, w, h) {
   }
   const d = t - s.at;
   if (k > 0 && d < .25) {
-    const a = 1 - d / .25, snap = document.createElement("canvas"); snap.width = w; snap.height = h; snap.getContext("2d").drawImage(g.canvas, 0, 0);
-    if (k % 2) { for (let y = 0; y < h; y += 46) g.drawImage(snap, 0, y, w, 46, ((y * 91) % 140 - 70) * a, y, w, 46); g.fillStyle = "rgba(0,0,0,.35)"; for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 3); }
-    else for (let i = 1; i <= 6; i++) { g.globalAlpha = .18 * a; g.drawImage(snap, i * 34 * a, 0); g.globalAlpha = 1; }
+    const a = 1 - d / .25, W = g.canvas.width, H = g.canvas.height, snap = document.createElement("canvas"); snap.width = W; snap.height = H; snap.getContext("2d").drawImage(g.canvas, 0, 0);
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+    if (k % 2) { for (let y = 0; y < H; y += 76) g.drawImage(snap, 0, y, W, 76, ((y * 91) % 230 - 115) * a, y, W, 76); g.fillStyle = "rgba(0,0,0,.35)"; for (let y = 0; y < H; y += 12) g.fillRect(0, y, W, 5); }
+    else for (let i = 1; i <= 6; i++) { g.globalAlpha = .18 * a; g.drawImage(snap, i * 56 * a, 0); g.globalAlpha = 1; }
+    g.restore();
   }
 }
 function timeline(t) {
@@ -132,7 +138,7 @@ function timeline(t) {
 }
 window.setT = async (t) => {
   await ready();
-  const g = $("cv").getContext("2d"); g.clearRect(0, 0, 650, 1136); drawScene(g, t, 650, 1136); drawWord(g, t, 650, 1136);
+  const g = $("cv").getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 1080, 1920); g.setTransform(1.6901, 0, 0, 1.6901, -9.3, 0); drawScene(g, t, 650, 1136); drawWord(g, t, 650, 1136);
   const s = CONFIG.scenes[CONFIG.scenes.findLastIndex((x) => t >= x.at)];
   const q = $("sk").getContext("2d"); q.clearRect(0, 0, 270, 438); q.drawImage(SKETCH[s.img], 0, 0, 270, 438);
   const w = CONFIG.words[CONFIG.words.findLastIndex((x) => t >= x[0])];
