@@ -1,0 +1,148 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+/* «Editor» montage: the video inside a live editing screen. Copy to a work folder as video.html,
+   put the photos next to it and change CONFIG. window.setT(t) draws the frame at t seconds. */
+@font-face{font-family:I;src:url(inter.woff2);font-weight:100 900}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#050a1c;font-family:I;color:#fff}
+#bg,#fx{position:absolute;left:0;top:0;width:1080px;height:1920px}
+.card{position:absolute;background:#141826;border:2px solid #2b3147;border-radius:26px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+#cm{left:160px;top:190px;width:760px;height:128px;padding:20px 28px 20px 108px;font-size:29px;line-height:1.5}
+#cm i{position:absolute;left:28px;top:30px;width:58px;height:58px;border-radius:50%;background:#3a4161}
+#cm small{display:block;color:#8c94b0;font-size:22px}#cm small b{color:#fff;font-size:24px;margin-right:10px}
+#re{left:470px;top:298px;padding:10px 24px;font-size:25px;border-radius:999px;color:#c9cfe4}
+#re b{color:#fff}
+#chips{left:109px;top:346px;width:862px;height:66px;padding:0 22px;display:flex;align-items:center;gap:16px;font-size:26px;font-weight:700}
+#chips span{font-size:20px;font-weight:600;padding:6px 14px;border-radius:10px;background:#232941;color:#8c94b0}
+#chips span.ok{background:#12351f;color:#5fe08a}
+#main{position:absolute;left:321px;top:426px;width:650px;height:1136px;border-radius:24px;overflow:hidden;box-shadow:0 30px 70px rgba(0,0,0,.6)}
+#main canvas{width:650px;height:1136px;display:block}
+#list{left:60px;top:560px;width:310px;padding:18px 20px;font-size:19px;line-height:2.1;white-space:nowrap;z-index:3}
+#list h4{font-size:18px;letter-spacing:.14em;color:#ff9b7a}
+#list p{color:#6d748f}#list p:before{content:"☐";margin-right:10px}#list p.on{color:#fff}#list p.on:before{content:"☑";color:#5fe08a}
+#before{position:absolute;left:96px;top:860px;width:282px;height:450px;border-radius:24px;overflow:hidden;border:6px solid #fff;transform:rotate(-4deg);box-shadow:0 26px 50px rgba(0,0,0,.55);z-index:2;background:#fff}
+#before canvas{width:270px;height:438px;display:block}
+.tag{position:absolute;padding:6px 16px;border-radius:10px;background:#0b0d14;font-size:20px;font-weight:800;letter-spacing:.08em;z-index:4}
+.cur{position:absolute;z-index:5;font-size:19px;font-weight:800;white-space:nowrap}
+.cur:before{content:"";display:block;width:0;height:0;border-left:22px solid var(--c);border-bottom:14px solid transparent;transform:rotate(12deg)}
+.cur span{display:inline-block;margin-left:18px;padding:5px 12px;border-radius:8px;background:var(--c);color:#0b0d14}
+#tl{left:109px;top:1584px;width:862px;height:150px;overflow:hidden}
+#tl canvas{width:858px;height:146px}
+#cta{position:absolute;left:350px;top:1370px;width:592px;height:170px;border-radius:40px;background:#fff7ea;color:#141826;padding:28px 40px;z-index:4;display:none}
+#cta small{display:block;font-size:27px;color:#d1603c;font-weight:700}#cta b{font-size:58px;font-weight:900}
+#cta i{position:absolute;right:30px;top:38px;width:94px;height:94px;border-radius:50%;background:#f5a623;display:grid;place-items:center;font:900 52px I;font-style:normal}
+</style></head><body>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div class="card" id="cm"><i></i><small><b></b>2 soat</small><div></div></div>
+<div class="card" id="re"></div>
+<div class="card" id="chips"></div>
+<div id="main"><canvas id="cv" width="650" height="1136"></canvas></div>
+<div class="tag" style="left:345px;top:448px">KEYIN</div>
+<div class="card" id="list"></div>
+<div id="before"><canvas id="sk" width="270" height="438"></canvas></div>
+<div class="tag" style="left:160px;top:872px">OLDIN</div>
+<div id="cta"><small>Izohga yozing</small><b></b><i>↑</i></div>
+<div class="card" id="tl"><canvas id="tc" width="858" height="146"></canvas></div>
+<div class="cur" id="c1" style="--c:#ff9b7a"><span></span></div><div class="cur" id="c2" style="--c:#7ab6ff"><span></span></div>
+<script>
+const CONFIG = {
+  dur: 12,
+  comment: { who: "obunachi", text: "Akril podnomerda reklama bo‘ladimi?", reply: ["Vodiy Print", "Mana, ko‘ring."] },
+  prompt: "Podnomer reklama.", files: ["eskiz.mp4", "reel.mp4 ✓", "montaj ✓"],
+  checklist: [["Plastinka uchib keladi", 1.5], ["So‘zlar sakraydi", 4], ["Ovoz + musiqa", 8]],
+  // one photo per scene; `to` colours: the big word's colour on that scene
+  scenes: [{ at: 0, img: "a.jpg" }, { at: 4, img: "b.jpg" }, { at: 8, img: "a.jpg" }],
+  // one key word per beat (from the voiceover's word timings); lead = the small words before it
+  words: [[0.2, "", "Qarang", "#f6e55c"], [1.4, "bu", "Moshina", "#fff"], [2.8, "nomer", "O‘rnida", "#fff"],
+          [4.2, "sizning", "Brend", "#f6a12a"], [6, "har kuni", "Reklama", "#fff"], [8.2, "bizga", "Yozing", "#f6a12a"]],
+  cta: { word: "BREND", at: 8.4 },
+  cursors: ["Vodiy · qaychi", "Vodiy · kamera"],
+};
+const $ = (id) => document.getElementById(id);
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const ease = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const back = (x) => { x = clamp(x); const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const IMG = {}, SKETCH = {};
+const cover = (g, im, w, h, z = 1, ox = .5, oy = .5) => {
+  const s = Math.max(w / im.width, h / im.height) * z;
+  g.drawImage(im, (w - im.width * s) * ox, (h - im.height * s) * oy, im.width * s, im.height * s);
+};
+// pencil sketch of a photo: grey, then colour-dodge with its blurred negative
+function sketchOf(im) {
+  const w = 650, h = 1136, c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d");
+  g.filter = "grayscale(1)"; cover(g, im, w, h);
+  const n = document.createElement("canvas"); n.width = w; n.height = h; const q = n.getContext("2d");
+  q.filter = "grayscale(1) invert(1) blur(5px)"; cover(q, im, w, h);
+  g.filter = "none"; g.globalCompositeOperation = "color-dodge"; g.drawImage(n, 0, 0);
+  g.globalCompositeOperation = "multiply"; g.drawImage(c, 0, 0); return c;
+}
+async function ready() {
+  if (ready.done) return;
+  await document.fonts.load("900 40px I");
+  for (const s of CONFIG.scenes) if (!IMG[s.img]) { const im = new Image(); im.src = s.img; await im.decode(); IMG[s.img] = im; SKETCH[s.img] = sketchOf(im); }
+  $("cm").querySelector("b").textContent = CONFIG.comment.who; $("cm").querySelector("div").textContent = CONFIG.comment.text;
+  $("re").innerHTML = `<b>${CONFIG.comment.reply[0]}</b> javobi: <b>${CONFIG.comment.reply[1]}</b>`;
+  $("c1").firstElementChild.textContent = CONFIG.cursors[0]; $("c2").firstElementChild.textContent = CONFIG.cursors[1];
+  $("cta").querySelector("b").textContent = CONFIG.cta.word;
+  const g = $("bg").getContext("2d");
+  const sky = g.createLinearGradient(0, 0, 0, 1920); sky.addColorStop(0, "#040818"); sky.addColorStop(.55, "#0d1f45"); sky.addColorStop(1, "#04120f");
+  g.fillStyle = sky; g.fillRect(0, 0, 1080, 1920);
+  let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 420; i++) { g.fillStyle = `rgba(255,255,255,${rnd() * .7})`; g.fillRect(rnd() * 1080, rnd() * 1250, 2, 2); }
+  g.fillStyle = "#0b3434"; g.beginPath(); g.moveTo(0, 1240);
+  for (let x = 0; x <= 1080; x += 135) g.quadraticCurveTo(x + 68, 1110 + rnd() * 170, x + 135, 1230);
+  g.lineTo(1080, 1920); g.lineTo(0, 1920); g.fill();
+  ready.done = true;
+}
+// the big word sits BEHIND the subject when the photo has a cut-out `<name>-front.png`
+function drawWord(g, t, w, h) {
+  const i = CONFIG.words.findLastIndex((x) => t >= x[0]); if (i < 0) return;
+  const [at, lead, word, color] = CONFIG.words[i], p = (t - at) / .22;
+  g.save(); g.textAlign = "center"; g.shadowColor = "rgba(0,0,0,.45)"; g.shadowBlur = 16;
+  g.font = "600 30px I"; g.fillStyle = "#fff"; g.fillText(lead, w / 2, h * .075);
+  g.font = "900 150px I"; const sx = Math.min(.74, (w - 40) / g.measureText(word).width);
+  g.translate(w / 2, h * .2); g.scale(sx * (.7 + .3 * back(p)), 1.25 * (.7 + .3 * back(p)));
+  g.globalAlpha = clamp(p * 2); g.fillStyle = color; g.fillText(word, 0, 0); g.restore();
+}
+// transitions at a scene change: torn-paper wipe, glitch slices, motion swipe (taken in turn)
+function drawScene(g, t, w, h) {
+  const k = CONFIG.scenes.findLastIndex((s) => t >= s.at), s = CONFIG.scenes[k], next = CONFIG.scenes[k + 1];
+  const z = 1.04 + .1 * ease((t - s.at) / ((next ? next.at : CONFIG.dur) - s.at));
+  const reveal = (t - s.at - .6) / .7; // sketch first, then colour
+  if (reveal < 1) g.drawImage(SKETCH[s.img], 0, 0);
+  if (reveal > 0) {
+    g.save();
+    if (reveal < 1) { const x = w * ease(reveal); g.beginPath(); g.moveTo(0, 0); for (let y = 0; y <= h; y += 24) g.lineTo(x + ((y * 37) % 29) - 14, y); g.lineTo(0, h); g.clip(); }
+    cover(g, IMG[s.img], w, h, z); g.restore();
+    if (reveal < 1) { const x = w * ease(reveal); g.strokeStyle = "#fff"; g.lineWidth = 6; g.beginPath(); for (let y = 0; y <= h; y += 24) g.lineTo(x + ((y * 37) % 29) - 14, y); g.stroke(); }
+  }
+  const d = t - s.at;
+  if (k > 0 && d < .25) {
+    const a = 1 - d / .25, snap = document.createElement("canvas"); snap.width = w; snap.height = h; snap.getContext("2d").drawImage(g.canvas, 0, 0);
+    if (k % 2) { for (let y = 0; y < h; y += 46) g.drawImage(snap, 0, y, w, 46, ((y * 91) % 140 - 70) * a, y, w, 46); g.fillStyle = "rgba(0,0,0,.35)"; for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 3); }
+    else for (let i = 1; i <= 6; i++) { g.globalAlpha = .18 * a; g.drawImage(snap, i * 34 * a, 0); g.globalAlpha = 1; }
+  }
+}
+function timeline(t) {
+  const g = $("tc").getContext("2d"), D = CONFIG.dur; g.clearRect(0, 0, 858, 146);
+  const X = (s) => 60 + (s / D) * 780;
+  g.font = "600 15px I"; g.fillStyle = "#6d748f"; ["V4", "V3", "V2", "A1"].forEach((n, i) => g.fillText(n, 16, 40 + i * 30));
+  CONFIG.words.forEach((w, i) => { const e = CONFIG.words[i + 1] ? CONFIG.words[i + 1][0] : D; g.fillStyle = "#e9e3d6"; g.fillRect(X(w[0]), 26, X(e) - X(w[0]) - 3, 20); g.fillStyle = "#141826"; g.font = "800 12px I"; g.fillText(w[2], X(w[0]) + 4, 40); });
+  CONFIG.scenes.forEach((s, i) => { const e = CONFIG.scenes[i + 1] ? CONFIG.scenes[i + 1].at : D; g.fillStyle = i % 2 ? "#3a6ea5" : "#b06a4f"; g.fillRect(X(s.at), 54, X(e) - X(s.at) - 3, 24); });
+  g.fillStyle = "#c9774f"; for (let x = 60; x < 840; x += 5) { const a = 3 + Math.abs(Math.sin(x * .7) * Math.cos(x * .23)) * 20; g.fillRect(x, 126 - a / 2, 3, a); }
+  g.fillStyle = "#4ea1ff"; g.fillRect(X(t), 6, 3, 136); g.beginPath(); g.moveTo(X(t) - 9, 4); g.lineTo(X(t) + 12, 4); g.lineTo(X(t) + 1.5, 18); g.fill();
+}
+window.setT = async (t) => {
+  await ready();
+  const g = $("cv").getContext("2d"); g.clearRect(0, 0, 650, 1136); drawScene(g, t, 650, 1136); drawWord(g, t, 650, 1136);
+  const s = CONFIG.scenes[CONFIG.scenes.findLastIndex((x) => t >= x.at)];
+  const q = $("sk").getContext("2d"); q.clearRect(0, 0, 270, 438); q.drawImage(SKETCH[s.img], 0, 0, 270, 438);
+  const w = CONFIG.words[CONFIG.words.findLastIndex((x) => t >= x[0])];
+  if (w) { q.font = "900 58px I"; q.textAlign = "center"; q.fillStyle = "#111"; const sx = Math.min(1, 240 / q.measureText(w[2]).width); q.save(); q.translate(135, 90); q.scale(sx, 1.2); q.fillText(w[2], 0, 0); q.restore(); }
+  $("chips").innerHTML = `✳ ${CONFIG.prompt}` + CONFIG.files.map((f, i) => `<span class="${i && t > i * 2 ? "ok" : ""}">${f}</span>`).join("");
+  $("list").innerHTML = "<h4>✳ MONTAJ · YIG‘ISH</h4>" + CONFIG.checklist.map(([n, at]) => `<p class="${t >= at ? "on" : ""}">${n}</p>`).join("");
+  $("c1").style.left = 760 + Math.sin(t * 1.3) * 90 + "px"; $("c1").style.top = 1050 + Math.cos(t * .9) * 110 + "px";
+  $("c2").style.left = 450 + Math.cos(t * 1.1) * 100 + "px"; $("c2").style.top = 1280 + Math.sin(t * 1.5) * 80 + "px";
+  const c = $("cta"); c.style.display = t >= CONFIG.cta.at ? "block" : "none";
+  if (t >= CONFIG.cta.at) { c.style.transform = `translateY(${(1 - back((t - CONFIG.cta.at) / .4)) * 90}px)`; c.querySelector("b").textContent = CONFIG.cta.word.slice(0, Math.floor(clamp((t - CONFIG.cta.at - .4) / .8) * CONFIG.cta.word.length)) || " "; }
+  timeline(t);
+};
+</script></body></html>
