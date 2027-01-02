@@ -6,6 +6,10 @@ description: Make a Vodiy Print Reels/target video (1080x1920) with voice, capti
 # Vodiy Print Reels
 
 ## Rules learned from the owner
+- **Fast cuts** (owner, 2027-01-02: a slow edit gets skipped): a new shot every
+  0.3–0.6 s — never one photo for seconds. Vary angle, place and zoom (wide,
+  plate close-up, car wash, street, showroom, phone, colour cards), punch /
+  whip / flash / glitch on every cut, voice sped up ~15%.
 - Show the **text first** (table: scene | voice | on-screen words), build after «maqul».
 - Voice: ElevenLabs `eleven_v4`, voice `BvU4zSojYIQElGEUzxTw` (Pahlavon aka). One take.
 - Ad CTA: «Pastdagi havola orqali nomeringizni qoldiring, managerlarimiz sizga aloqaga chiqishadi!»
